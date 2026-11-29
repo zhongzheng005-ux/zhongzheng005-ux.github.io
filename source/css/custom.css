@@ -253,12 +253,35 @@ body > canvas {
   overflow: hidden;
 }
 
-/* 空的容器页别留一块空白玻璃：
-   归档/标签/分类页在还没有内容时，Hexo 仍然会输出一个空容器（.tag-cloud-list、
-   .category-lists 之类），主题会给它套一层白卡片，看起来就是页面上浮着一块白色矩形。 */
-#page:has(> .tag-cloud-list:empty):not(:has(.ec-admin)),
-#page:has(> .category-lists:empty):not(:has(.ec-admin)) {
-  display: none !important;
+/* 空的容器页别留一块什么都没有的空白玻璃。
+   归档/标签/分类页在还没有内容时，Hexo 仍然会输出一个空容器
+   （.tag-cloud-list、.category-lists），整块卡片就是空的。
+   这里不隐藏卡片（隐藏会连带把 74% 的格子压成 0 宽、侧栏挤到最左边），
+   而是给空容器垫一句提示，让页面看起来是「有话说」而不是「坏了」。 */
+#page > .tag-cloud-list:empty::before {
+  content: "这里还空着。等写下第一篇带标签的笔记，标签云就会出现在这里。";
+  display: block;
+  padding: 54px 24px;
+  text-align: center;
+  color: var(--ec-text-dim);
+  font-size: 0.95rem;
+  letter-spacing: 0.6px;
+}
+
+#page > .category-lists:empty::before {
+  content: "这里还空着。等第一篇笔记归档之后，分区会出现在这里。";
+  display: block;
+  padding: 54px 24px;
+  text-align: center;
+  color: var(--ec-text-dim);
+  font-size: 0.95rem;
+  letter-spacing: 0.6px;
+}
+
+/* 打开分区管理面板时不要把提示留在上面 */
+#page:has(.ec-admin) > .category-lists:empty::before {
+  content: none;
+  display: none;
 }
 
 /* 归档页时间线配色（深色玻璃上要重配一遍） */
