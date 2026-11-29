@@ -88,21 +88,33 @@ body > canvas {
   pointer-events: none;
 }
 
-/* banner 透出壁纸 + 粒子网，让首屏和页面背景连成一片 */
+/* banner 透出壁纸 + 粒子网，让首屏和页面背景连成一片
+   .full_page = 首页；.post-bg = 文章页；.not-home-page = 归档/标签/分类等内页
+   内页原本是主题的 --mark-bg 纯色块 + 一张 bg.svg，跟整站壁纸完全脱节，
+   这里统一改成透明，跟首页一个观感 */
 #page-header.full_page,
-#page-header.post-bg {
+#page-header.post-bg,
+#page-header.not-home-page {
   background-image: none !important;
   background-color: transparent !important;
 }
 
 #page-header.full_page::before,
-#page-header.post-bg::before {
+#page-header.post-bg::before,
+#page-header.not-home-page::before {
   background: radial-gradient(
     ellipse 78% 68% at 50% 38%,
     rgba(7, 11, 20, 0.02) 0%,
     rgba(7, 11, 20, 0.45) 62%,
     rgba(7, 11, 20, 0.72) 100%
   ) !important;
+}
+
+/* 内页 banner 的标题（归档/标签/分类）也要压在透明背景上，补一层文字阴影 */
+#page-header.not-home-page #page-site-info > h1,
+#page-header.not-home-page #page-site-info > h2,
+#page-header.not-home-page #page-site-info > div {
+  text-shadow: 0 3px 26px rgba(0, 0, 0, 0.9);
 }
 
 /* 文章页 banner 标题区：加一层柔和暗幕保证白字可读 */
