@@ -8,7 +8,7 @@ description: DSH 的审批弹窗把「你要决定的是一件事」和「证据
 
 > **等待审批**
 > `escalate sandbox to danger-full-access: 写临时脚本到 workspace 外并枚举进程与监听端口。`
-> `$code=@' import psutil, os for p in psutil.process_iter(["pid","name","cmdline","create_time"]): ... '@; f='C:\Users\...\.ps.py'; [System.IO.File]::WriteAllText($f,$code,...); & 'D:\软件\python\python.exe' $f *>&1 | Out-String`
+> `$code=@' import psutil, os for p in psutil.process_iter(["pid","name","cmdline","create_time"]): ... '@; f='C:\Users\USER\AppData\Local\Temp\.ps.py'; [System.IO.File]::WriteAllText($f,$code,...); & 'D:\Python\python.exe' $f *>&1 | Out-String`
 > ［拒绝］［允许一次］
 
 我知道它在说「沙箱不够用了」，但**我真正要判断的是三件事，它一件都没直接回答**：
