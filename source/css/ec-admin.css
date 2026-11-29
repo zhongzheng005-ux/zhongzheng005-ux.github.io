@@ -294,52 +294,6 @@
 /* 分类页原本空着的容器不要留大片空白 */
 .ec-admin ~ .category-lists:empty { display: none; }
 
-/* ---- 标签页面板（ec-tags.js）额外用到的几块 ---- */
-
-/* 面板挂在标签云前面；访客时这里空的，别留空白 */
-.ec-tags-host:empty { display: none; }
-
-.ec-admin__tagbox {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.ec-admin__tag-input {
-  width: min(15rem, 40vw);
-  padding: 0.34rem 0.7rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.3);
-  color: #eef1ff;
-  font-family: inherit;
-  font-size: 0.84rem;
-  outline: none;
-}
-
-.ec-admin__tag-input:focus {
-  border-color: #7c8cff;
-  box-shadow: 0 0 0 2px rgba(124, 140, 255, 0.22);
-}
-
-.ec-admin__tag-input::placeholder { color: #8e99bd; }
-
-/* 一行文章后面跟着的那几个「别的标签」，小字灰色 */
-.ec-admin__row-sub {
-  font-size: 0.76rem;
-  color: #78809e;
-  max-width: 12rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media screen and (max-width: 768px) {
-  .ec-admin__tag-input { width: 100%; }
-  .ec-admin__tagbox { width: 100%; }
-  .ec-admin__row-sub { display: none; }
-}
-
 @media screen and (max-width: 768px) {
   .ec-admin__cat-body { padding-left: 1rem; }
   .ec-admin__picker { margin-left: 1rem; }
