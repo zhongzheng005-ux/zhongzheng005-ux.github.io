@@ -1,6 +1,7 @@
 ---
 title: 给 AI 的越权弹窗配一个说人话的翻译官
 date: 2026-11-29 20:10:00
+published: false
 description: DSH 的审批弹窗把「你要决定的是一件事」和「证据是一坨 PowerShell」糊在同一张卡片里。我写了个插件，把它拆成三句话加一个折叠区。
 ---
 
@@ -114,21 +115,6 @@ DSH 有个 `dsh-client-hmr`：每 500ms 轮询各插件 bundle 的 `mtime`，变
 所以开发体验是这样的：改 `lib/client.js` → 存盘 → 半秒后页面上的面板已经变了。**不用刷新，不用重启服务**。
 
 这是我在做这个插件时最舒服的一点，也是我敢直接改 `package.json` 试装的原因——装错了删掉就行，代价只有半秒。
-
----
-
-## 踩坑清单
-
-写下来，省下一个人的时间：
-
-1. **`select` 返回 `undefined` 等于当选**。必须显式 `return null`。
-2. **别声明 `children`**，会撞原生子槽。
-3. **`Remove-Item` 删不掉 junction**，会抛 `Object reference not set to an instance of an object`。用 `cmd /c rmdir`。
-4. **PowerShell 脚本存成 UTF-8 无 BOM，中文注释会按 GBK 解析**，报 `Missing closing '}' in statement block`。加 BOM。
-5. **`--dsw-specific-input-major`、`--dsh-composer-side-clearance` 这类 token 在插件里取不到**——它们由 composer 组件在运行时用 inline style 注入，不在静态 CSS 里。老老实实写 padding。
-6. **`--dsw-alias-shadow-lv2` 不存在**，正确写法是 `--dsw-shadow-lv2`。写错了整条声明静默失效。
-7. **真实审批是毫秒级消失的**（点「允许一次」就没了），你抓不到 DOM。要验证渲染，用插件自带的演示模式。
-8. **改 `node_modules` 里的包会在下次 `npm i` 后蒸发的**。用 profile 的 `package.json` 挂本地依赖，别手改包。
 
 ---
 
