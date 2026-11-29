@@ -24,6 +24,9 @@ hexo.extend.generator.register('ec_manifest', function (locals) {
         date: p.date ? p.date.format('YYYY-MM-DD') : '',
         categories: p.categories && p.categories.length
           ? p.categories.toArray().map(function (c) { return c.name; })
+          : [],
+        tags: p.tags && p.tags.length
+          ? p.tags.toArray().map(function (t) { return t.name; })
           : []
       };
     });
@@ -36,8 +39,16 @@ hexo.extend.generator.register('ec_manifest', function (locals) {
     });
   });
 
+  const tags = {};
+  posts.forEach(function (p) {
+    p.tags.forEach(function (t) {
+      if (!tags[t]) tags[t] = [];
+      tags[t].push(p.source);
+    });
+  });
+
   return {
     path: 'ec-manifest.json',
-    data: JSON.stringify({ generated: new Date().toISOString(), posts: posts, categories: categories })
+    data: JSON.stringify({ generated: new Date().toISOString(), posts: posts, categories: categories, tags: tags })
   };
 });
