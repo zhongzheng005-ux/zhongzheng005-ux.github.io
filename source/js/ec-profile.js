@@ -1,6 +1,7 @@
 /*!
- * ec-profile.js —— 首页顶部个人简介卡片
- * 只在真正的首页（/ 或 /index.html）注入，其他页面一个节点都不加。
+ * ec-profile.js —— 首页个人简介卡片
+ * 挂在正文列表 #recent-posts 的最前面，跟着 74% 的左栏走，
+ * 右侧栏 #aside-content 仍然是主题原本的 26%，正好并排立在它右边。
  * 文案全部在下面 NAME / GREET / INTRO / TRAITS 里，改文字只动这几行。
  */
 (function () {
@@ -14,11 +15,6 @@
   function isHome() {
     var p = location.pathname;
     return p === '/' || p === '/index.html';
-  }
-
-  /* 首页才有 #recent-posts；分页页 /page/2/ 也会命中 isHome 的 false，天然排除 */
-  function host() {
-    return document.getElementById('content-inner') || document.querySelector('.layout');
   }
 
   function ready(fn) {
@@ -73,9 +69,9 @@
     jump.type = 'button';
     jump.innerHTML = '开始逛 <i class="fas fa-arrow-down"></i>';
     jump.addEventListener('click', function () {
-      var target = document.getElementById('recent-posts');
-      if (!target) return;
-      var top = target.getBoundingClientRect().top + window.pageYOffset - 70;
+      var items = document.querySelector('#recent-posts .recent-post-items');
+      if (!items) return;
+      var top = items.getBoundingClientRect().top + window.pageYOffset - 70;
       window.scrollTo({ top: top, behavior: 'smooth' });
     });
     inner.appendChild(jump);
@@ -96,14 +92,14 @@
 
   function mount() {
     if (!isHome() || document.querySelector('.ec-profile')) return;
-    var target = document.getElementById('recent-posts');
-    var root = host();
-    if (!target || !root) return;
+    var feed = document.getElementById('recent-posts');
+    if (!feed) return;
 
     var card = build();
-    root.insertBefore(card, target);
-    /* 让 .layout 这个 flex 容器为简介卡单独开一行 */
-    root.classList.add('has-ec-profile');
+    /* 插到文章列表最前面：这样 #recent-posts 仍是 .layout 的第一个子元素，
+       主题 _page/common.styl 的 width:74% 与 #aside-content 的 26% 都不受影响，
+       右侧栏自然回到正文右边并排，而不是被挤到整页最底下。 */
+    feed.insertBefore(card, feed.firstElementChild || null);
 
     typeOut(card.querySelector('.ec-profile__typed'));
 
