@@ -12,6 +12,30 @@
   -webkit-backdrop-filter: blur(var(--ec-blur, 0px));
   overflow: hidden;
   font-size: 0.94rem;
+  /* 本站卡片在浅色模式下是白底深灰字，面板是深色半透明块，
+     必须自带配色，否则文字会继承 #page 的深灰，糊在深底上看不见 */
+  color: #cfd6f0;
+  color-scheme: dark;
+}
+
+.ec-admin,
+.ec-admin * {
+  color: #cfd6f0;
+}
+
+.ec-admin input,
+.ec-admin textarea {
+  color: #eef1ff;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  padding: 0.35rem 0.6rem;
+  font-family: inherit;
+  font-size: 0.86rem;
+}
+
+.ec-admin a {
+  color: #9db4ff;
 }
 
 .ec-admin__bar {
