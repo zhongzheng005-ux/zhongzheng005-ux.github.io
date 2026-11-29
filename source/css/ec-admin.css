@@ -1,0 +1,251 @@
+/*!
+ * ec-admin.css —— /categories/ 页面的「分类管理」面板
+ * 只在分类页生效（脚本本身也只在那里挂载），不影响其他页面。
+ */
+
+.ec-admin {
+  margin: 1.2rem 0 2rem;
+  border-radius: var(--ec-radius, 14px);
+  background: rgba(18, 22, 40, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(var(--ec-blur, 0px));
+  -webkit-backdrop-filter: blur(var(--ec-blur, 0px));
+  overflow: hidden;
+  font-size: 0.94rem;
+}
+
+.ec-admin__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  background: rgba(255, 255, 255, 0.035);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-wrap: wrap;
+}
+
+.ec-admin__title {
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: #e8ecff;
+}
+
+.ec-admin__title i {
+  color: #8b9cff;
+  margin-right: 0.35rem;
+}
+
+.ec-admin__spacer { flex: 1 1 auto; }
+
+.ec-admin__btn {
+  padding: 0.34rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #dfe4ff;
+  cursor: pointer;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  font-family: inherit;
+}
+
+.ec-admin__btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.ec-admin__btn:disabled { opacity: 0.4; cursor: default; }
+
+.ec-admin__btn--primary {
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  border-color: transparent;
+  color: #fff;
+}
+
+.ec-admin__btn--primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #5b53ea, #8a4bf0);
+  border-color: transparent;
+}
+
+.ec-admin__btn--ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #9aa4c8;
+}
+
+.ec-admin__msg {
+  padding: 0.55rem 1rem;
+  font-size: 0.83rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  line-height: 1.6;
+}
+
+.ec-admin__msg--info { background: rgba(79, 70, 229, 0.16); color: #bfc6ff; }
+.ec-admin__msg--ok   { background: rgba(16, 185, 129, 0.16); color: #86efc4; }
+.ec-admin__msg--warn { background: rgba(245, 158, 11, 0.16); color: #ffd28a; }
+.ec-admin__msg--error{ background: rgba(239, 68, 68, 0.16);  color: #ffb0b0; }
+
+.ec-admin__hint {
+  padding: 1rem;
+  color: #9aa4c8;
+  font-size: 0.86rem;
+  line-height: 1.85;
+}
+
+.ec-admin__hint a { color: #8b9cff; }
+.ec-admin__hint code {
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0.08rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.82rem;
+}
+
+/* ---- 分类块 ---- */
+.ec-admin__cat { border-top: 1px solid rgba(255, 255, 255, 0.055); }
+.ec-admin__cat:first-of-type { border-top: 0; }
+
+.ec-admin__cat-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem;
+  cursor: pointer;
+}
+
+.ec-admin__cat-head:hover { background: rgba(255, 255, 255, 0.035); }
+
+.ec-admin__cat-name {
+  font-weight: 500;
+  color: #dde3ff;
+}
+
+.ec-admin__cat-name i { color: #8b9cff; margin-right: 0.2rem; }
+
+.ec-admin__count {
+  min-width: 1.5rem;
+  text-align: center;
+  font-size: 0.75rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(139, 156, 255, 0.18);
+  color: #a9b4ea;
+}
+
+.ec-admin__cat-ops {
+  margin-left: auto;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.ec-admin__mini {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.76rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: #a9b4ea;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.ec-admin__mini:hover {
+  background: rgba(139, 156, 255, 0.16);
+  color: #dfe4ff;
+}
+
+.ec-admin__mini--danger { color: #e88; border-color: rgba(239, 68, 68, 0.3); }
+.ec-admin__mini--danger:hover { background: rgba(239, 68, 68, 0.16); color: #ffb0b0; }
+
+.ec-admin__cat-body {
+  display: none;
+  padding: 0 1rem 0.7rem 1.9rem;
+}
+
+.ec-admin__cat.is-open .ec-admin__cat-body { display: block; }
+
+.ec-admin__row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.36rem 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
+}
+
+.ec-admin__row:last-child { border-bottom: 0; }
+
+.ec-admin__row-title {
+  color: #c3caea;
+  text-decoration: none;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.87rem;
+}
+
+.ec-admin__row-title:hover { color: #8b9cff; text-decoration: underline; }
+
+.ec-admin__empty {
+  padding: 0.5rem 0;
+  color: #78809e;
+  font-size: 0.83rem;
+}
+
+/* ---- 文章选择器 ---- */
+.ec-admin__picker {
+  margin: 0 1rem 0.85rem 1.9rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
+.ec-admin__pick {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.28rem 0;
+  color: #b9c1e4;
+  font-size: 0.86rem;
+  cursor: pointer;
+  font-weight: normal;
+  margin: 0;
+}
+
+.ec-admin__pick:hover { color: #e2e7ff; }
+
+.ec-admin__pick input {
+  width: 0.95rem;
+  height: 0.95rem;
+  accent-color: #7c3aed;
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+/* ---- 底部 ---- */
+.ec-admin__foot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.83rem;
+  color: #8b95b8;
+  flex-wrap: wrap;
+}
+
+.ec-admin__foot button { margin-left: auto; }
+
+/* 分类页原本空着的容器不要留大片空白 */
+.ec-admin ~ .category-lists:empty { display: none; }
+
+@media screen and (max-width: 768px) {
+  .ec-admin__cat-body { padding-left: 1rem; }
+  .ec-admin__picker { margin-left: 1rem; }
+  .ec-admin__bar { padding: 0.7rem 0.8rem; }
+}
