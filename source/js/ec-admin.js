@@ -11,8 +11,8 @@
  *   4. 面板里新建分区 / 勾文章进分区 / 移出 / 删除空分区
  *   5. 保存 = 只 PATCH 真正改过的那几个 .md 的 categories 字段，其余字节原样不动
  *
- * 依赖：localStorage 里一个 fine-grained PAT（Contents: Read and write）。
- * 令牌只存在你自己的浏览器，不进仓库、不进构建产物、不发给任何第三方。
+ * 依赖：仓库里的 source/ec-vault.json（一个用你的访问密码加密过的令牌密文）。
+ *   令牌本身从不落盘，只在解锁后短暂存在于内存里。仓库里只有密文。
  */
 (function () {
   'use strict';
@@ -25,13 +25,20 @@
   var REPO = 'zhongzheng005-ux.github.io';
   var BRANCH = 'main';
 
-  var LS_PAT = 'ec_gh_pat_v1';
   var LS_OPEN = 'ec_admin_open_v1';
   var SS_CACHE = 'ec_md_cache_v1';
 
+  /* 加密令牌的仓库内路径：source 下的文件会被 Hexo 原样发到站点根目录 */
+  var VAULT_SRC = 'source/ec-vault.json';
+  var VAULT_URL = '/ec-vault.json';
+  var KDF_ITER = 310000;
+
   /* ---------------- 状态 ---------------- */
   var state = {
-    pat: '',
+    token: '',        // 明文令牌只在内存里，解锁后才有，刷新页面即消失
+    vault: null,      // /ec-vault.json 的内容（密文）
+    vaultSha: '',     // 仓库里那份 vault 的 blob sha（改密码时要带上）
+    unlocking: false,
     unlocked: false,
     manifest: null,
     files: {},        // source/_posts/x.md -> { sha, title, url, cats, text, error }
@@ -56,11 +63,85 @@
     return new TextDecoder('utf-8').decode(bytes);
   }
 
+  /* ---------------- 令牌保险箱（AES-GCM + PBKDF2） ----------------
+   * 仓库里只放密文；明文令牌一刻都不落盘。
+   * PBKDF2-SHA256 迭代 31 万次把密码拉成 256 位密钥，
+   * 密码错了 GCM 认证标签过不去，会直接抛错，不存在「解出垃圾」的情况。
+   */
+  function bufToB64(buf) {
+    var b = new Uint8Array(buf), s = '';
+    for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s);
+  }
+  function b64ToBuf(b64) {
+    var bin = atob(String(b64)), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function deriveKey(password, salt, iter) {
+    if (!window.crypto || !window.crypto.subtle) {
+      return Promise.reject(new Error('这个浏览器不支持 WebCrypto，请用 Chrome / Edge / Firefox 的较新版本'));
+    }
+    var enc = new TextEncoder();
+    return window.crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) {
+        return window.crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' },
+          base,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      });
+  }
+
+  /* 返回 { cipher, data } —— data 是让 vault 解出明文令牌的凭证 */
+  function sealToken(token, password) {
+    var salt = window.crypto.getRandomValues(new Uint8Array(16));
+    var iv = window.crypto.getRandomValues(new Uint8Array(12));
+    return deriveKey(password, salt, KDF_ITER).then(function (key) {
+      return window.crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: iv },
+        key,
+        new TextEncoder().encode(token)
+      );
+    }).then(function (cipher) {
+      return {
+        cipher: new Uint8Array(cipher),
+        data: {
+          v: 1,
+          alg: 'AES-GCM',
+          kdf: 'PBKDF2-SHA256',
+          iter: KDF_ITER,
+          salt: bufToB64(salt),
+          iv: bufToB64(iv),
+          createdAt: new Date().toISOString()
+        }
+      };
+    });
+  }
+
+  function openVault(vault, password) {
+    var d = vault && vault.data;
+    if (!d || !d.salt || !d.iv || !vault.cipher) {
+      return Promise.reject(new Error('保险箱文件格式不对，可能是手改坏了'));
+    }
+    var salt = b64ToBuf(d.salt), iv = b64ToBuf(d.iv), cipher = b64ToBuf(vault.cipher);
+    return deriveKey(password, salt, d.iter || KDF_ITER).then(function (key) {
+      return window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, cipher);
+    }).then(function (plain) {
+      return new TextDecoder('utf-8').decode(plain);
+    }).catch(function () {
+      throw new Error('密码不对');
+    });
+  }
+
   /* ---------------- GitHub API ---------------- */
   function api(path, opts) {
     opts = opts || {};
     var headers = {
-      Authorization: 'Bearer ' + state.pat,
+      Authorization: 'Bearer ' + state.token,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28'
     };
@@ -286,14 +367,14 @@
     box.appendChild(renderBar());
     if (state.msg) box.appendChild(el('div', 'ec-admin__msg ec-admin__msg--' + state.msg.type, state.msg.text));
 
-    if (!state.pat) {
-      var hint = el('div', 'ec-admin__hint');
-      hint.innerHTML =
-        '这个面板需要一个 GitHub 访问令牌才能改写文章的分区。<br>' +
-        '令牌只保存在你自己的浏览器 localStorage 里，不会进仓库，也不会跟着页面发给任何人。<br>' +
-        '需要的权限：<code>Contents: Read and write</code> · ' +
-        '<a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">去管理令牌</a>';
-      box.appendChild(hint);
+    if (!state.token) {
+      var vhint = el('div', 'ec-admin__hint');
+      vhint.innerHTML =
+        '面板已开启，但还没解锁。<br>' +
+        '输入你设的访问密码，令牌就会从仓库里的密文里解出来——令牌明文不存任何地方，' +
+        '刷新或关掉标签页就消失。<br>' +
+        '忘了密码？用本机的 <code>tools\\make-vault.ps1</code> 重新生成一份密文再 push 上来。';
+      box.appendChild(vhint);
       HOST.appendChild(box);
       return;
     }
@@ -386,20 +467,23 @@
     bar.appendChild(title);
     bar.appendChild(el('div', 'ec-admin__spacer'));
 
-    if (!state.pat) {
+    if (!state.token) {
       var form = el('div', 'ec-admin__pat');
       var inp = document.createElement('input');
       inp.type = 'password';
       inp.className = 'ec-admin__pat-input';
-      inp.placeholder = '粘贴 GitHub 访问令牌';
-      inp.autocomplete = 'off';
+      inp.placeholder = state.vault ? '输入访问密码' : '还没有保险箱，先用工具生成';
+      inp.autocomplete = 'current-password';
       inp.spellcheck = false;
-      var go = el('button', 'ec-admin__btn ec-admin__btn--primary', '保存令牌');
-      go.onclick = function () { submitPat(inp.value); };
-      inp.onkeydown = function (e) { if (e.key === 'Enter') submitPat(inp.value); };
+      inp.disabled = !state.vault || state.unlocking;
+      var go = el('button', 'ec-admin__btn ec-admin__btn--primary', '解锁');
+      go.disabled = !state.vault || state.unlocking;
+      go.onclick = function () { unlock(inp.value); };
+      inp.onkeydown = function (e) { if (e.key === 'Enter') unlock(inp.value); };
       form.appendChild(inp);
       form.appendChild(go);
       bar.appendChild(form);
+      if (state.unlocking) bar.appendChild(el('span', 'ec-admin__hint', '正在解密…'));
       return bar;
     }
 
@@ -425,10 +509,11 @@
     bar.appendChild(rl);
 
     var lock = el('button', 'ec-admin__btn ec-admin__btn--ghost', '锁定');
-    lock.title = '关闭面板，下次要 /categories/?admin=1 才能再打开';
+    lock.title = '关闭面板并清掉内存里的令牌，下次要 /categories/?admin=1 才再打开';
     lock.onclick = function () {
       try { localStorage.removeItem(LS_OPEN); } catch (e) {}
       state.unlocked = false;
+      state.token = '';
       render();
     };
     bar.appendChild(lock);
@@ -475,23 +560,42 @@
   }
 
   /* ---------------- 操作 ---------------- */
-  function submitPat(raw) {
-    var v = String(raw || '').trim();
-    if (!v) return;
-    if (!/^(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$/.test(v)) {
-      state.msg = { type: 'error', text: '这不像 GitHub 令牌，应该以 ghp_ 或 github_pat_ 开头' };
+  /* 用密码把仓库里的密文解成令牌；只在内存里留着 */
+  function unlock(password) {
+    var pw = String(password || '');
+    if (!pw) return;
+    if (!state.vault) {
+      state.msg = { type: 'error', text: '还没找到保险箱文件 /ec-vault.json，先在本地生成一份再推上来' };
       render();
       return;
     }
-    state.pat = v;
-    try { localStorage.setItem(LS_PAT, v); } catch (e) {}
-    state.msg = null;
-    boot(true);
+    state.unlocking = true;
+    state.msg = { type: 'info', text: '正在用密码解密令牌…' };
+    render();
+
+    openVault(state.vault, pw).then(function (token) {
+      token = String(token || '').trim();
+      if (!/^(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$/.test(token)) {
+        throw new Error('解出来的不是一个 GitHub 令牌，保险箱可能存错了内容');
+      }
+      state.token = token;
+      state.unlocking = false;
+      state.msg = { type: 'ok', text: '已解锁。令牌只在这个标签页的内存里，刷新即消失。' };
+      boot(true);
+    }).catch(function (e) {
+      state.unlocking = false;
+      state.token = '';
+      state.msg = { type: 'error', text: '解锁失败：' + e.message };
+      render();
+    });
   }
 
-  function askPat() {
-    var v = window.prompt('粘贴 GitHub fine-grained 访问令牌（需要 Contents: Read and write）：');
-    if (v) submitPat(v);
+  /* 拉一下仓库里的保险箱密文 */
+  function loadVault() {
+    return fetch(VAULT_URL, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) return null;
+      return r.json().catch(function () { return null; });
+    }).catch(function () { return null; });
   }
 
   function newCategory() {
@@ -588,23 +692,33 @@
   function boot(withLoad) {
     var qs = location.search;
     try {
+      /* 老版本把明文令牌存在这里，升级后顺手清掉 */
+      localStorage.removeItem('ec_gh_pat_v1');
       if (/[?&]admin=1\b/.test(qs)) localStorage.setItem(LS_OPEN, '1');
-      state.pat = localStorage.getItem(LS_PAT) || '';
       state.unlocked = localStorage.getItem(LS_OPEN) === '1';
     } catch (e) {
-      state.pat = '';
       state.unlocked = /[?&]admin=1\b/.test(qs);
     }
 
     state.saveBtn = null;
     render();
-    if (!state.pat || !withLoad) return;
+    if (!state.unlocked) return;
 
-    load().then(function () {
-      render();
-    }).catch(function (e) {
-      state.msg = { type: 'error', text: '读取失败：' + e.message };
-      render();
+    /* 每次打开都重新拉密文，隔着 git push 改了密码也能立刻生效 */
+    loadVault().then(function (v) {
+      state.vault = v;
+      if (!v) {
+        state.msg = { type: 'warn', text: '没找到 /ec-vault.json，先在本地跑 tools\\make-vault.ps1 生成密文再 push' };
+        render();
+        return;
+      }
+      if (!withLoad || !state.token) { render(); return; }
+      load().then(function () {
+        render();
+      }).catch(function (e) {
+        state.msg = { type: 'error', text: '读取失败：' + e.message };
+        render();
+      });
     });
   }
 
