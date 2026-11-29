@@ -63,19 +63,23 @@ default_top_img: /img/bg.svg
 index_img:
 archive_img:
 
-# 文章默认封面（没配 cover 的文章用这几个渐变轮换）
-# 注意：渐变里的 # 必须用引号包住，否则 YAML 会把后面当注释截断！
+# 文章默认封面（没配 cover 的文章按顺序轮换这 8 张手绘插画）
+# 图片在 source/img/covers/，构建后会原样发布到 /img/covers/
+# 想换图直接替换同名文件即可；条目数量不限，多了少的都会自动循环。
+# 注意：路径建议用引号包住（CSS 值里带 # 时更是必须引号，否则 YAML 会把后面当注释截断）。
 cover:
   index_enable: true
   aside_enable: true
   archives_enable: true
   default_cover:
-    - "linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #c026d3 100%)"
-    - "linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%)"
-    - "linear-gradient(135deg, #1e293b 0%, #4f46e5 100%)"
-    - "linear-gradient(135deg, #0891b2 0%, #14b8a6 100%)"
-    - "linear-gradient(135deg, #7c3aed 0%, #db2777 100%)"
-    - "linear-gradient(135deg, #334155 0%, #64748b 100%)"
+    - "/img/covers/cover-01.jpg"
+    - "/img/covers/cover-02.jpg"
+    - "/img/covers/cover-03.jpg"
+    - "/img/covers/cover-04.jpg"
+    - "/img/covers/cover-05.jpg"
+    - "/img/covers/cover-06.jpg"
+    - "/img/covers/cover-07.jpg"
+    - "/img/covers/cover-08.jpg"
 
 # ---------- 文章元信息 ----------
 post_meta:
