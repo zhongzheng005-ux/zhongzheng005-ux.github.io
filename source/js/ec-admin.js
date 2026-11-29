@@ -387,9 +387,19 @@
     bar.appendChild(el('div', 'ec-admin__spacer'));
 
     if (!state.pat) {
-      var k = el('button', 'ec-admin__btn ec-admin__btn--primary', '输入访问令牌');
-      k.onclick = askPat;
-      bar.appendChild(k);
+      var form = el('div', 'ec-admin__pat');
+      var inp = document.createElement('input');
+      inp.type = 'password';
+      inp.className = 'ec-admin__pat-input';
+      inp.placeholder = '粘贴 GitHub 访问令牌';
+      inp.autocomplete = 'off';
+      inp.spellcheck = false;
+      var go = el('button', 'ec-admin__btn ec-admin__btn--primary', '保存令牌');
+      go.onclick = function () { submitPat(inp.value); };
+      inp.onkeydown = function (e) { if (e.key === 'Enter') submitPat(inp.value); };
+      form.appendChild(inp);
+      form.appendChild(go);
+      bar.appendChild(form);
       return bar;
     }
 
@@ -465,10 +475,9 @@
   }
 
   /* ---------------- 操作 ---------------- */
-  function askPat() {
-    var v = window.prompt('粘贴 GitHub fine-grained 访问令牌（需要 Contents: Read and write）：');
+  function submitPat(raw) {
+    var v = String(raw || '').trim();
     if (!v) return;
-    v = v.trim();
     if (!/^(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$/.test(v)) {
       state.msg = { type: 'error', text: '这不像 GitHub 令牌，应该以 ghp_ 或 github_pat_ 开头' };
       render();
@@ -478,6 +487,11 @@
     try { localStorage.setItem(LS_PAT, v); } catch (e) {}
     state.msg = null;
     boot(true);
+  }
+
+  function askPat() {
+    var v = window.prompt('粘贴 GitHub fine-grained 访问令牌（需要 Contents: Read and write）：');
+    if (v) submitPat(v);
   }
 
   function newCategory() {

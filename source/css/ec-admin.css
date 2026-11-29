@@ -61,6 +61,32 @@
 
 .ec-admin__spacer { flex: 1 1 auto; }
 
+/* 未配令牌时的内联输入条 */
+.ec-admin__pat {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ec-admin__pat-input {
+  width: min(24rem, 52vw);
+  padding: 0.34rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.3);
+  color: #eef1ff;
+  font-family: inherit;
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.ec-admin__pat-input:focus {
+  border-color: #7c8cff;
+  box-shadow: 0 0 0 2px rgba(124, 140, 255, 0.22);
+}
+
+.ec-admin__pat-input::placeholder { color: #8e99bd; }
+
 .ec-admin__btn {
   padding: 0.34rem 0.85rem;
   border-radius: 8px;
