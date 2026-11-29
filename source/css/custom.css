@@ -91,17 +91,32 @@ body > canvas {
 /* banner 透出壁纸 + 粒子网，让首屏和页面背景连成一片
    .full_page = 首页；.post-bg = 文章页；.not-home-page = 归档/标签/分类等内页
    内页原本是主题的 --mark-bg 纯色块 + 一张 bg.svg，跟整站壁纸完全脱节，
-   这里统一改成透明，跟首页一个观感 */
+   这里统一改成透明，跟首页一个观感
+
+   【2026-11-30 改造】四个主页面现在各自挂了自己的手绘插画 banner
+   （_config.butterfly.yml 里的 index_img / archive_img / tag_img / category_img）。
+   所以这里不能再用一条 `background-image: none` 把四类全抹平，
+   否则配置里填的图会被 !important 挡掉、看不见。
+   现在的策略：
+     - .full_page（首页）和 .not-home-page（内页）保留配置里的图 → 只清理主题的底色，
+       不改 background-image；
+     - .post-bg（文章页）继续透明，因为文章页的 banner 用的是文章封面（cover），
+       而 cover 是卡片封面不是横幅，铺到 400px 高的横幅上会很糊，保持透明更干净。 */
 #page-header.full_page,
-#page-header.post-bg,
 #page-header.not-home-page {
+  background-color: transparent !important;
+}
+
+#page-header.post-bg {
   background-image: none !important;
   background-color: transparent !important;
 }
 
+/* 有图的 banner 才需要压暗，保证白色标题读得出来；
+   图本身的暖/亮调区域（比如红龙那张的黄光）会让白字飘掉 */
 #page-header.full_page::before,
-#page-header.post-bg::before,
-#page-header.not-home-page::before {
+#page-header.not-home-page::before,
+#page-header.post-bg::before {
   background: radial-gradient(
     ellipse 78% 68% at 50% 38%,
     rgba(7, 11, 20, 0.02) 0%,

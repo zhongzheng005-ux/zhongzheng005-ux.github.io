@@ -59,9 +59,17 @@ background: /img/wallpaper-poster.jpg
 
 # ---------- 首页横幅 ----------
 disable_top_img: false
+# default_top_img 是文章页 / 普通页面的兜底 banner（theme 5.7.2 的 header/index.pug:6 逻辑）
 default_top_img: /img/bg.svg
-index_img:
-archive_img:
+# 下面四个键各自控制一类页面的 banner（header/index.pug:9-22 的 case 分支）：
+#   index_img   → 首页      archive_img → /archives/
+#   tag_img     → /tags/    category_img → /categories/
+# 留空则回落到 default_top_img。填了图之后，custom.css 里给这几类页面加的
+# `background-image: none !important` 会把图挡掉 —— 那边已经改成按类放行，见文件注释。
+index_img: /img/banners/banner-index.jpg
+archive_img: /img/banners/banner-archive.jpg
+tag_img: /img/banners/banner-tag.jpg
+category_img: /img/banners/banner-category.jpg
 
 # 文章默认封面（没配 cover 的文章按顺序轮换这 8 张手绘插画）
 # 图片在 source/img/covers/，构建后会原样发布到 /img/covers/
