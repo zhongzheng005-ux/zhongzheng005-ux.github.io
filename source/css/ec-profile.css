@@ -1,0 +1,153 @@
+/*!
+ * ec-profile.css —— 首页顶部个人简介卡片
+ * 仿照站点的玻璃卡片风格，只在首页出现。
+ */
+
+.ec-profile {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  margin: 0 0 26px;
+  padding: 2.4rem 2.6rem 2.1rem;
+  border-radius: var(--ec-radius, 18px);
+  background: var(--ec-card-bg, rgba(8, 13, 24, 0.6));
+  border: 1px solid var(--ec-border, rgba(255, 255, 255, 0.12));
+  box-shadow: var(--ec-shadow, 0 26px 60px -26px rgba(2, 6, 23, 0.8));
+  backdrop-filter: blur(var(--ec-blur, 0px)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--ec-blur, 0px)) saturate(170%);
+  overflow: hidden;
+  color: var(--ec-text-dim, #cfdcf2);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+.ec-profile.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* 顶部右侧的一团柔光，跟站点卡片的玻璃边缘呼应 */
+.ec-profile__glow {
+  position: absolute;
+  top: -120px;
+  right: -90px;
+  width: 380px;
+  height: 380px;
+  background: radial-gradient(circle at center, rgba(99, 102, 241, 0.28), transparent 62%);
+  pointer-events: none;
+  filter: blur(6px);
+}
+
+.ec-profile__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 70ch;
+}
+
+.ec-profile__hello {
+  margin: 0 0 0.85rem;
+  font-size: 1.85rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--ec-text, #f2f7ff);
+  line-height: 1.35;
+}
+
+.ec-profile__name {
+  margin-left: 0.15rem;
+  color: #8ea2ff;
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.ec-profile__typed {
+  white-space: pre;
+}
+
+/* 打字机光标 */
+.ec-profile__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  margin-left: 3px;
+  background: #8ea2ff;
+  animation: ec-profile-blink 1s steps(1) infinite;
+  transform: translateY(0.16em);
+}
+
+@keyframes ec-profile-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.ec-profile__greet {
+  margin: 0 0 1.1rem;
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: #b9c6ff;
+}
+
+.ec-profile__intro {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.95;
+  letter-spacing: 0.2px;
+  color: var(--ec-text-dim, #cfdcf2);
+}
+
+.ec-profile__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.35rem;
+}
+
+.ec-profile__tag {
+  padding: 0.24rem 0.8rem;
+  font-size: 0.82rem;
+  letter-spacing: 0.4px;
+  border-radius: 999px;
+  border: 1px solid rgba(142, 162, 255, 0.32);
+  background: rgba(99, 102, 241, 0.13);
+  color: #aab8ff;
+}
+
+.ec-profile__jump {
+  margin-top: 1.6rem;
+  padding: 0.46rem 1.15rem;
+  font-family: inherit;
+  font-size: 0.88rem;
+  color: #dfe4ff;
+  cursor: pointer;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.ec-profile__jump:hover {
+  background: rgba(99, 102, 241, 0.24);
+  border-color: rgba(142, 162, 255, 0.45);
+  transform: translateY(-1px);
+}
+
+.ec-profile__jump i {
+  margin-left: 0.35rem;
+  font-size: 0.78rem;
+}
+
+/* 站点 .layout 是 flex 容器，简介卡要独占一整行 */
+.layout.has-ec-profile {
+  flex-wrap: wrap;
+}
+
+@media screen and (max-width: 768px) {
+  .ec-profile {
+    padding: 1.7rem 1.35rem 1.5rem;
+    margin-bottom: 18px;
+  }
+  .ec-profile__hello { font-size: 1.42rem; }
+  .ec-profile__intro { font-size: 0.94rem; line-height: 1.85; }
+  .ec-profile__glow { width: 260px; height: 260px; top: -80px; right: -60px; }
+}

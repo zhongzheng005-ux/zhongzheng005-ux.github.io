@@ -382,6 +382,8 @@ inject:
     - <link rel="stylesheet" href="/css/custom.css">
     # 分类页「分区管理」面板样式（所有选择器都以 .ec-admin 开头，其他页面零影响）
     - <link rel="stylesheet" href="/css/ec-admin.css">
+    # 首页个人简介卡片样式
+    - <link rel="stylesheet" href="/css/ec-profile.css">
   bottom:
     # >>> wallpaper (managed) >>>
     # 这一段由 tools/update-wallpaper.ps1 自动维护，手改也可以，但脚本换壁纸时会被重写。
@@ -395,6 +397,8 @@ inject:
     - <script>(function(){var el=document.querySelector(".post-meta-pv-cv");if(!el)return;el.style.display="none";var n=0,t=setInterval(function(){n++;var p=document.getElementById("busuanzi_value_page_pv");if(p&&p.textContent.trim()){el.style.display="";clearInterval(t)}else if(n>=20){clearInterval(t)}},600)})();</script>
     # 分类页「分区管理」面板：只在 /categories/ 才拉脚本，其他页面一个字节都不多下
     - <script>(function(){if(!/^\/categories\/?($|\?)/.test(location.pathname+location.search))return;var s=document.createElement("script");s.defer=true;s.src="/js/ec-admin.js";document.head.appendChild(s)})();</script>
+    # 首页个人简介：只在首页拉脚本（含 /page/1/），其他页面不下
+    - <script>(function(){if(!/^\/(index\.html)?$/.test(location.pathname))return;var s=document.createElement("script");s.defer=true;s.src="/js/ec-profile.js";document.head.appendChild(s)})();</script>
 
 # ---------- CDN ----------
 CDN:
