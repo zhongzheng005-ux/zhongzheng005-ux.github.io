@@ -226,13 +226,16 @@ body > canvas {
   color: rgba(233, 240, 255, 0.75) !important;
 }
 
-/* ---------------- 卡片：深色毛玻璃 ---------------- */
-/* #page 是归档/标签/分类这类「页面型」布局的正文容器，主题给它一个白色卡片，
-   在深色壁纸上像一块贴上去的白纸。这里统一并入深色玻璃体系。 */
+/* ---------------- 卡片：半透明毛玻璃 ---------------- */
+/* 主题把 .layout > div:first-child 统一设成 background: var(--card-bg)（#fff / #121212），
+   而标签页正文容器是 #tag、分类页是 #category、归档页是 #archive、普通页面是 #page。
+   这里必须把所有页面型容器都列进来，否则标签/分类页会漏掉，露出主题的实心深色块。 */
 #page,
+#tag,
+#category,
+#archive,
 .recent-post-item,
 #post,
-#archive,
 .card-widget,
 #pagination .pagination {
   background: var(--ec-card-bg) !important;
@@ -250,6 +253,8 @@ body > canvas {
 .recent-post-item,
 #post,
 #page,
+#tag,
+#category,
 #archive,
 #aside-content .card-widget {
   overflow: hidden;
