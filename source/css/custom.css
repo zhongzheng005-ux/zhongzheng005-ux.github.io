@@ -7,10 +7,11 @@
 :root {
   --ec-accent: #6366f1;
   --ec-accent-2: #22d3ee;
-  /* 深色玻璃：白底玻璃在明亮壁纸上看不出透明，改用深色半透明 + 浅色文字，
-     这样无论壁纸是亮是暗，卡片都能和背景分离、壁纸也透得出来 */
-  --ec-card-bg: rgba(8, 13, 24, 0.42);
-  --ec-card-bg-solid: rgba(8, 13, 24, 0.6);
+  /* 全站主容器一律全透明（用户 2026-11-30 决定）：
+     横幅、内页卡片、列表卡片都直接透出壁纸，不再叠任何深色实心块。
+     文字可读性交给 #ec-bg-veil 蒙版 + 文字阴影兜底。 */
+  --ec-card-bg: transparent;
+  --ec-card-bg-solid: rgba(8, 13, 24, 0.6); /* 只给右侧按钮这类小元件用，主容器不用 */
   --ec-border: rgba(255, 255, 255, 0.12);
   --ec-shadow: 0 26px 60px -26px rgba(2, 6, 23, 0.8), 0 6px 20px -10px rgba(2, 6, 23, 0.5);
   /* 0 = 完全不糊背景，壁纸和首屏一样清晰；想要磨砂感改成 4px 左右 */
@@ -21,7 +22,7 @@
 }
 
 html[data-theme="dark"] {
-  --ec-card-bg: rgba(8, 13, 24, 0.6);
+  --ec-card-bg: transparent;
   --ec-card-bg-solid: rgba(8, 13, 24, 0.78);
   --ec-border: rgba(255, 255, 255, 0.1);
   --ec-shadow: 0 26px 60px -26px rgba(0, 0, 0, 0.9), 0 6px 20px -10px rgba(0, 0, 0, 0.6);
@@ -239,10 +240,11 @@ body > canvas {
   -webkit-backdrop-filter: blur(var(--ec-blur)) saturate(170%);
   border: 1px solid var(--ec-border) !important;
   border-radius: var(--ec-radius) !important;
-  /* 外投影 + 顶部内高光，模拟玻璃边缘的反光 */
-  box-shadow: var(--ec-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
-  /* 深色玻璃上的基础文字色，具体元素在后面再各自覆盖 */
+  /* 全透明：只留极淡的边框和高光勾出卡片轮廓，不再有深色实心底 */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  /* 文字仍走浅色，靠 #ec-bg-veil 蒙版 + 下面统一补的文字阴影保证可读 */
   color: var(--ec-text-dim) !important;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85);
 }
 
 .recent-post-item,
