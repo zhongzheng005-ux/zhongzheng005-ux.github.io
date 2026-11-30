@@ -3,18 +3,18 @@
   "alg": "AES-GCM",
   "kdf": "PBKDF2-SHA256",
   "iter": 310000,
-  "salt": "q43ihiRHJW50VgApS0HLcw==",
-  "iv": "dAcEdvaT6NeuMgh6",
-  "createdAt": "2026-11-29T15:44:06.235Z",
+  "salt": "TERkWRJ3DxqXsrB/uBPLFQ==",
+  "iv": "1lBOL3+e9cnmWRl/",
+  "createdAt": "2026-11-30T00:51:36.623Z",
   "hint": "这个文件可以公开：里面只有密文。密码忘了就删掉它重做一份。",
   "data": {
     "v": 1,
     "alg": "AES-GCM",
     "kdf": "PBKDF2-SHA256",
     "iter": 310000,
-    "salt": "q43ihiRHJW50VgApS0HLcw==",
-    "iv": "dAcEdvaT6NeuMgh6",
-    "createdAt": "2026-11-29T15:44:06.235Z"
+    "salt": "TERkWRJ3DxqXsrB/uBPLFQ==",
+    "iv": "1lBOL3+e9cnmWRl/",
+    "createdAt": "2026-11-30T00:51:36.623Z"
   },
-  "cipher": "r1YMGZUxWCFcJZ7DOMASL/Sg0vKX7XCprQ0PCHTqcB6k1YYYlPV2Pe+oc5nLOumlHvIeTtN/EsqH+TiFRoIJJFJlZeq6gBJ8pb8qjn6HWJXEwFd2pQE1RljvWbfGJjAFFtDjOkISC4OZZNGgrg=="
+  "cipher": "lwrfz6xRV5jdSdUmlRGBabSNNAvuWIqxZKePaeGrhytRYHVHifZnRz82V4DNrq6Op+42EuIfpXYU1vhx9lelnChM3C7Z4JCEXTtNtWPK1Jof1hfbow7KWz3Bh2wlwIAH6D1UtujJx5I0TjFxkQ=="
 }
