@@ -371,8 +371,6 @@
       var vhint = el('div', 'ec-admin__hint');
       vhint.innerHTML =
         '面板已开启，但还没解锁。<br>' +
-        '输入你设的访问密码，令牌就会从仓库里的密文里解出来——令牌明文不存任何地方，' +
-        '刷新或关掉标签页就消失。<br>' +
         '忘了密码？用本机的 <code>tools\\make-vault.ps1</code> 重新生成一份密文再 push 上来。';
       box.appendChild(vhint);
       HOST.appendChild(box);
