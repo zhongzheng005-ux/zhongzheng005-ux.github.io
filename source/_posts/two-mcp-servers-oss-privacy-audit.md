@@ -2,7 +2,7 @@
 title: "两个自研 MCP 服务器：edge-mcp 与 google-mcp"
 date: 2026-12-01 17:20:00
 description: "简单介绍两个自研并开源的 MCP 服务器：操作真实 Edge 的 edge-mcp，以及三合一的 google-mcp，附仓库链接。"
-tags: ["MCP", "工具链", "AI"]
+tags: ["MCP", "工具链", "AI", "插件"]
 categories: ["插件"]
 ---
 两个我每天在用的 MCP 服务器，现在开源了。
@@ -17,4 +17,5 @@ categories: ["插件"]
 
 - [edge-mcp](https://github.com/zhongzheng005-ux/edge-mcp)
 - [google-mcp](https://github.com/zhongzheng005-ux/google-mcp)
+
 
