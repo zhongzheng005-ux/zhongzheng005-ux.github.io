@@ -2,8 +2,10 @@
 title: "android.jar 是目录，framework.jar 是正文"
 date: 2026-12-01 13:45:00
 description: "电脑上编译 APK 用的 android.jar，手机上的 framework.jar，类名一模一样但一个是空壳桩、一个是真实现。这篇讲清桩的证据、为什么电脑上必须是桩，以及 NoSuchMethodError 为什么是版本不匹配而不是引错包。"
+categories:
+  - 逆向工程
+  - 系统底层
 tags: ["Android", "逆向工程", "排障实录"]
-categories: ["逆向工程"]
 ---
 同一个类名，在电脑上和手机上，是两个性质完全不同的东西。我把这件事搞错了两轮，直到拿文件大小去算了一次账。
 
