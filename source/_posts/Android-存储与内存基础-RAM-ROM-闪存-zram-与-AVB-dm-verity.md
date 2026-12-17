@@ -2,7 +2,7 @@
 title: "Android 存储与内存基础：RAM、ROM、闪存、zram 与 AVB/dm-verity"
 date: 2026-12-18 00:20:00
 description: "整理手写笔记：RAM 与 ROM 的两种含义、UFS 与 eMMC、zram/swap、OS 组成与 AOSP/OS/ROM 关系、AVB/dm-verity/LMK、erofs 与 f2fs。"
-tags: ["Android", "系统底层"]
+tags: ["Android", "系统底层", "AVB", "dm-verity", "zram", "UFS", "eMMC", "AOSP", "LMK", "内存管理", "APK", "文件系统", "EROFS", "F2FS"]
 categories: ["系统底层"]
 ---
 ## 一、RAM 与 ROM：先分清「硬件」和「俗称」
