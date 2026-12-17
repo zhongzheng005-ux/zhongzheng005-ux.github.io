@@ -2,7 +2,7 @@
 title: "驱动 · HAL · VINTF 契约：从 /vendor_dlkm 到 framework.jar 与 HIDL/AIDL"
 date: 2026-12-18 00:30:00
 description: "整理手写笔记：/vendor_dlkm 与驱动模块、.ko 与 vermagic、内核态/用户态、framework 三件套、App 调硬件的完整链路、VINTF 契约、HIDL 与 AIDL。"
-tags: ["Android"]
+tags: ["Android", "系统底层", "驱动", "HAL", "VINTF", "AIDL", "HIDL", "framework", "内核模块", "Binder"]
 categories: ["系统底层"]
 ---
 ## 一、驱动在哪里：/vendor_dlkm 与 /vendor/lib/modules
