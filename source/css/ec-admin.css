@@ -1,7 +1,310 @@
 /*!
- * ec-admin.css —— /categories/ 页面的「分类管理」面板
+ * ec-admin.css —— /categories/ 的分类看板 + 「分区管理」面板
  * 只在分类页生效（脚本本身也只在那里挂载），不影响其他页面。
+ * 两套前缀：.ec-cats*（看板，所有访客可见） / .ec-admin*（管理面板，访客隐身）。
  */
+
+/* ============================================================
+ * 一、分类看板
+ * ============================================================ */
+.ec-cats-host {
+  display: block;
+  width: 100%;
+}
+
+/* 看板接管之后收起 Hexo 原生分类列表（脚本没加载成功时原生列表照常显示） */
+#page.ec-cats-on > .category-lists {
+  display: none !important;
+}
+
+.ec-cats {
+  margin: 0 0 1.6rem;
+  font-size: 0.94rem;
+  color: var(--ec-text-dim, #cfdcf2);
+}
+
+/* ---- 顶栏：标题 + 统计 + 搜索 ---- */
+.ec-cats__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 0.2rem 0 1.15rem;
+}
+
+.ec-cats__heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.42rem;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  color: var(--ec-text, #f2f7ff);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
+}
+
+.ec-cats__heading i {
+  font-size: 1.02rem;
+  color: var(--ec-accent-2, #22d3ee);
+  filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.55));
+}
+
+.ec-cats__stats {
+  font-size: 0.8rem;
+  letter-spacing: 0.4px;
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(139, 156, 255, 0.28);
+  background: rgba(99, 102, 241, 0.12);
+  color: #aab8ff;
+  white-space: nowrap;
+}
+
+.ec-cats__search {
+  margin-left: auto;
+  position: relative;
+}
+
+.ec-cats__search::before {
+  content: "\f002";
+  font-family: "Font Awesome 6 Free", "Font Awesome 5 Free", "FontAwesome";
+  font-weight: 900;
+  position: absolute;
+  left: 0.72rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.76rem;
+  color: #8b9cff;
+  pointer-events: none;
+}
+
+.ec-cats__search input {
+  width: min(19rem, 46vw);
+  padding: 0.42rem 0.85rem 0.42rem 2rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(8, 13, 24, 0.5);
+  color: #eef1ff;
+  font-family: inherit;
+  font-size: 0.86rem;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.ec-cats__search input::placeholder { color: #7f8bb0; }
+
+.ec-cats__search input:focus {
+  border-color: rgba(124, 140, 255, 0.75);
+  background: rgba(8, 13, 24, 0.72);
+  box-shadow: 0 0 0 3px rgba(124, 140, 255, 0.2);
+}
+
+/* ---- 卡片网格：窄屏自动单列，宽屏 2~3 列 ---- */
+.ec-cats__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.05rem;
+  align-items: start;
+}
+
+.ec-cat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 16px;
+  background: rgba(10, 15, 28, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 14px 34px -22px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+/* 顶部一道分区主色的渐变细线 */
+.ec-cat::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--ec-accent, #6366f1), var(--ec-accent-2, #22d3ee));
+  opacity: 0.75;
+  transition: opacity 0.22s ease;
+}
+
+.ec-cat:hover {
+  transform: translateY(-3px);
+  border-color: rgba(142, 162, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 22px 44px -24px rgba(2, 6, 23, 0.95), 0 0 26px -14px rgba(99, 102, 241, 0.65);
+}
+
+.ec-cat:hover::before { opacity: 1; }
+
+/* 头部：图标 + 分区名 + 篇数 */
+.ec-cat__top {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 1rem 1.05rem 0.65rem;
+  min-width: 0;
+}
+
+.ec-cat__icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.34), rgba(34, 211, 238, 0.18));
+  border: 1px solid rgba(142, 162, 255, 0.3);
+  color: #c7d2ff;
+  font-size: 0.82rem;
+}
+
+.ec-cat__name {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1.35;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ec-cat__name a {
+  color: var(--ec-text, #f2f7ff) !important;
+  text-decoration: none;
+  border: none;
+  transition: color 0.18s ease;
+}
+
+.ec-cat__name a:hover {
+  color: var(--ec-accent-2, #22d3ee) !important;
+}
+
+.ec-cat__count {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0.14rem 0.58rem;
+  border-radius: 999px;
+  border: 1px solid rgba(139, 156, 255, 0.24);
+  background: rgba(139, 156, 255, 0.12);
+  color: #a9b4ea;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+/* 文章列表 */
+.ec-cat__list {
+  list-style: none;
+  margin: 0;
+  padding: 0.1rem 0.55rem 0.3rem;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ec-cat__item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  padding: 0.42rem 0.5rem;
+  border-radius: 9px;
+  min-width: 0;
+  transition: background 0.15s ease;
+}
+
+.ec-cat__item + .ec-cat__item {
+  border-top: 1px dashed rgba(255, 255, 255, 0.055);
+}
+
+.ec-cat__item:hover {
+  background: rgba(139, 156, 255, 0.09);
+}
+
+.ec-cat__date {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3px;
+  color: #8893b8;
+  padding: 0.08rem 0.38rem;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.05);
+  white-space: nowrap;
+}
+
+.ec-cat__link {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #c9d2f0 !important;
+  text-decoration: none;
+  border: none;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.ec-cat__link:hover {
+  color: #8ea2ff !important;
+}
+
+/* 底部：进分区 */
+.ec-cat__more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.62rem 1.05rem;
+  margin-top: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.025);
+  color: #99a6d4 !important;
+  font-size: 0.8rem;
+  letter-spacing: 0.3px;
+  text-decoration: none !important;
+  border-bottom: none;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.ec-cat__more i {
+  font-size: 0.7rem;
+  transition: transform 0.18s ease;
+}
+
+.ec-cat__more:hover {
+  color: #e2e8ff !important;
+  background: rgba(99, 102, 241, 0.14);
+}
+
+.ec-cat__more:hover i { transform: translateX(4px); }
+
+.ec-cats__none {
+  margin: 1.4rem 0;
+  padding: 1.4rem 1rem;
+  text-align: center;
+  font-size: 0.88rem;
+  color: #8b95b8;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+}
+
+/* ============================================================
+ * 二、管理面板
+ * ============================================================ */
+.ec-admin-host {
+  display: block;
+  width: 100%;
+}
 
 .ec-admin {
   margin: 1.2rem 0 2rem;
@@ -294,7 +597,12 @@
 /* 分类页原本空着的容器不要留大片空白 */
 .ec-admin ~ .category-lists:empty { display: none; }
 
+/* ---- 窄屏 ---- */
 @media screen and (max-width: 768px) {
+  .ec-cats__heading { font-size: 1.2rem; }
+  .ec-cats__search { margin-left: 0; width: 100%; }
+  .ec-cats__search input { width: 100%; }
+  .ec-cats__grid { grid-template-columns: 1fr; gap: 0.85rem; }
   .ec-admin__cat-body { padding-left: 1rem; }
   .ec-admin__picker { margin-left: 1rem; }
   .ec-admin__bar { padding: 0.7rem 0.8rem; }

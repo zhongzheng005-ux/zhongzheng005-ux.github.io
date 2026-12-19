@@ -1,15 +1,18 @@
 /*!
- * ec-admin.js —— 分类页上的「分区管理」面板
+ * ec-admin.js —— /categories/ 的分类看板 + 「分区管理」面板
  *
  * 只在 /categories/ 挂载；别的页面连脚本都不会被加载（见 _config.butterfly.yml 的 loader）。
- * 默认对访客完全不可见：第一次要靠 /categories/?admin=1 打开，之后记住在本机浏览器里。
  *
- * 做什么：
- *   1. 读 /ec-manifest.json 拿全部文章的源文件路径
- *   2. Git Trees API 一次性拿齐所有 blob sha
- *   3. 按需读 front-matter 还原当前分区（内容按 sha 缓存进 sessionStorage）
- *   4. 面板里新建分区 / 勾文章进分区 / 移出 / 删除空分区
- *   5. 保存 = 只 PATCH 真正改过的那几个 .md 的 categories 字段，其余字节原样不动
+ * 两件事：
+ *   1. 分类看板（所有访客都看得到）：读 /ec-manifest.json，把每个分区渲染成卡片 ——
+ *      分区名 / 篇数 / 每篇文章的日期与标题 / 进分区归档与进文章的链接。
+ *      看板没准备好之前，页面仍然是 Hexo 原生的分类列表；看板渲染成功后才把原生列表收起。
+ *   2. 分区管理面板（默认对访客隐身）：第一次靠 /categories/?admin=1 打开，之后记住在本机浏览器里。
+ *      - 读 /ec-manifest.json 拿全部文章的源文件路径
+ *      - Git Trees API 一次性拿齐所有 blob sha
+ *      - 按需读 front-matter 还原当前分区（内容按 sha 缓存进 sessionStorage）
+ *      - 新建分区 / 勾文章进分区 / 移出 / 删除空分区
+ *      - 保存 = 只 PATCH 真正改过的那几个 .md 的 categories 字段，其余字节原样不动
  *
  * 依赖：仓库里的 source/ec-vault.json（一个用你的访问密码加密过的令牌密文）。
  *   令牌本身从不落盘，只在解锁后短暂存在于内存里。仓库里只有密文。
@@ -17,8 +20,9 @@
 (function () {
   'use strict';
 
-  var HOST = document.querySelector('#page .category-lists');
-  if (!HOST) return;
+  var PAGE = document.querySelector('#page');
+  var NATIVE = PAGE && PAGE.querySelector('.category-lists');
+  if (!PAGE || !NATIVE) return;
 
   /* ---------------- 常量 ---------------- */
   var OWNER = 'zhongzheng005-ux';
@@ -26,6 +30,7 @@
   var BRANCH = 'main';
 
   var LS_OPEN = 'ec_admin_open_v1';
+  var LS_SECS = 'ec_admin_open_sections_v1';
   var SS_CACHE = 'ec_md_cache_v1';
 
   /* 加密令牌的仓库内路径：source 下的文件会被 Hexo 原样发到站点根目录 */
@@ -40,15 +45,21 @@
     vaultSha: '',     // 仓库里那份 vault 的 blob sha（改密码时要带上）
     unlocking: false,
     unlocked: false,
-    manifest: null,
+    manifest: null,   // 管理面板用的 manifest（解锁后由 load() 填）
+    board: null,      // 看板用的 manifest（所有访客都会拉）
     files: {},        // source/_posts/x.md -> { sha, title, url, cats, text, error }
     cats: [],         // 面板里新建、还没写进任何文章的分区名
     deleted: [],      // 面板里删掉的空分区
     pending: {},      // path -> [cats]
+    openSecs: {},     // 面板里展开着的分区名（记在 localStorage）
     busy: false,
     msg: null,
     saveBtn: null
   };
+
+  /* 两个容器：看板在原生 .category-lists 之前，管理面板在它之后 */
+  var boardHost = null;
+  var panelHost = null;
 
   /* ---------------- base64（UTF-8 安全） ---------------- */
   function b64encode(str) {
@@ -247,7 +258,172 @@
     return '---\n' + kept.join('\n') + '\n---\n' + parts.body;
   }
 
-  /* ---------------- 加载 ---------------- */
+  /* ---------------- 分类看板（所有访客） ---------------- */
+  function ensureHosts() {
+    if (!boardHost) {
+      boardHost = el('div', 'ec-cats-host');
+      PAGE.insertBefore(boardHost, NATIVE);
+    }
+    if (!panelHost) {
+      panelHost = el('div', 'ec-admin-host');
+      if (NATIVE.nextSibling) PAGE.insertBefore(panelHost, NATIVE.nextSibling);
+      else PAGE.appendChild(panelHost);
+    }
+  }
+
+  function nativeCatLinks() {
+    var map = {};
+    var as = NATIVE.querySelectorAll('.category-list a.category-list-link');
+    for (var i = 0; i < as.length; i++) {
+      var name = (as[i].textContent || '').trim();
+      if (name) map[name] = as[i].getAttribute('href') || '';
+    }
+    return map;
+  }
+
+  function postHref(p) {
+    var u = String((p && p.url) || '');
+    return u.charAt(0) === '/' ? u : '/' + u;
+  }
+
+  function shortDate(d) {
+    var m = String(d || '').match(/^\d{4}-(\d{2})-(\d{2})/);
+    return m ? m[1] + '-' + m[2] : '';
+  }
+
+  function loadBoard() {
+    return fetch('/ec-manifest.json', { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('manifest ' + r.status);
+        return r.json();
+      })
+      .then(function (m) { state.board = m; renderBoard(); })
+      .catch(function () { state.board = null; renderBoard(); });
+  }
+
+  function renderBoard() {
+    ensureHosts();
+    var m = state.board;
+    var posts = (m && m.posts ? m.posts : []).filter(function (p) { return p && p.title; });
+
+    if (!posts.length) {
+      boardHost.innerHTML = '';
+      PAGE.classList.remove('ec-cats-on');
+      return;
+    }
+
+    var links = nativeCatLinks();
+    var cats = {}, order = [];
+    posts.forEach(function (p) {
+      (p.categories || []).forEach(function (c) {
+        if (!c) return;
+        if (!cats[c]) { cats[c] = []; order.push(c); }
+        cats[c].push(p);
+      });
+    });
+    order.sort(function (a, b) {
+      return (cats[b].length - cats[a].length) || a.localeCompare(b, 'zh-CN');
+    });
+
+    var wrap = el('section', 'ec-cats');
+
+    /* 头部：标题 + 统计 + 搜索 */
+    var head = el('div', 'ec-cats__head');
+    var titleBox = el('div', 'ec-cats__heading');
+    titleBox.innerHTML = '<i class="fas fa-layer-group"></i>';
+    titleBox.appendChild(el('span', null, '全部分区'));
+    head.appendChild(titleBox);
+    head.appendChild(el('span', 'ec-cats__stats', order.length + ' 个分区 · ' + posts.length + ' 篇文章'));
+
+    var search = el('div', 'ec-cats__search');
+    var si = document.createElement('input');
+    si.type = 'search';
+    si.placeholder = '搜分区或文章标题…';
+    si.setAttribute('aria-label', '搜分区或文章标题');
+    search.appendChild(si);
+    head.appendChild(search);
+    wrap.appendChild(head);
+
+    var grid = el('div', 'ec-cats__grid');
+
+    order.forEach(function (cat) {
+      var list = cats[cat];
+      var href = links[cat] || ('/categories/' + encodeURIComponent(cat) + '/');
+
+      var card = el('article', 'ec-cat');
+      card.setAttribute('data-cat', cat);
+
+      var top = el('div', 'ec-cat__top');
+      var icon = el('span', 'ec-cat__icon');
+      icon.innerHTML = '<i class="fas fa-folder-open"></i>';
+      top.appendChild(icon);
+
+      var h = el('h3', 'ec-cat__name');
+      var a = el('a', null, cat);
+      a.href = href;
+      h.appendChild(a);
+      top.appendChild(h);
+
+      top.appendChild(el('span', 'ec-cat__count', list.length + ' 篇'));
+      card.appendChild(top);
+
+      var ul = el('ul', 'ec-cat__list');
+      list.forEach(function (p) {
+        var li = el('li', 'ec-cat__item');
+        var d = el('time', 'ec-cat__date', shortDate(p.date));
+        if (p.date) d.setAttribute('datetime', p.date);
+        li.appendChild(d);
+        var pa = el('a', 'ec-cat__link', p.title);
+        pa.href = postHref(p);
+        pa.title = p.title;
+        li.appendChild(pa);
+        ul.appendChild(li);
+      });
+      card.appendChild(ul);
+
+      var more = el('a', 'ec-cat__more');
+      more.href = href;
+      more.innerHTML = '查看该分区 <i class="fas fa-arrow-right"></i>';
+      card.appendChild(more);
+
+      grid.appendChild(card);
+    });
+
+    wrap.appendChild(grid);
+
+    var none = el('div', 'ec-cats__none', '没有匹配的分区或文章。');
+    none.hidden = true;
+    wrap.appendChild(none);
+
+    /* 搜索：命中分区名 → 整张卡留下；否则按文章标题筛行，一行不中整张卡收起 */
+    si.oninput = function () {
+      var q = si.value.trim().toLowerCase();
+      var shown = 0;
+      var cards = grid.querySelectorAll('.ec-cat');
+      for (var i = 0; i < cards.length; i++) {
+        var card = cards[i];
+        var catHit = !q || String(card.getAttribute('data-cat') || '').toLowerCase().indexOf(q) >= 0;
+        var rows = card.querySelectorAll('.ec-cat__item');
+        var hit = 0;
+        for (var k = 0; k < rows.length; k++) {
+          var pa = rows[k].querySelector('.ec-cat__link');
+          var ok = catHit || (pa && (pa.textContent || '').toLowerCase().indexOf(q) >= 0);
+          rows[k].hidden = !ok;
+          if (ok) hit++;
+        }
+        var any = catHit || hit > 0;
+        card.hidden = !any;
+        if (any) shown++;
+      }
+      none.hidden = shown > 0;
+    };
+
+    boardHost.innerHTML = '';
+    boardHost.appendChild(wrap);
+    PAGE.classList.add('ec-cats-on');
+  }
+
+  /* ---------------- 管理面板：加载 ---------------- */
   function load() {
     var cache = cacheGet();
 
@@ -358,9 +534,23 @@
     if (sec._count && sec._cat) sec._count.textContent = String(membersOf(sec._cat).length);
   }
 
-  /* ---------------- 渲染 ---------------- */
-  function render() {
-    HOST.innerHTML = '';
+  /* 面板里展开过的分区记到本机，刷新后保持 */
+  function loadOpenSecs() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LS_SECS) || '{}');
+      state.openSecs = (o && typeof o === 'object') ? o : {};
+    } catch (e) {
+      state.openSecs = {};
+    }
+  }
+  function saveOpenSecs() {
+    try { localStorage.setItem(LS_SECS, JSON.stringify(state.openSecs)); } catch (e) {}
+  }
+
+  /* ---------------- 管理面板：渲染 ---------------- */
+  function renderPanel() {
+    ensureHosts();
+    panelHost.innerHTML = '';
     if (!state.unlocked) return;                 // 对访客完全隐身
 
     var box = el('div', 'ec-admin');
@@ -373,13 +563,13 @@
         '面板已开启，但还没解锁。<br>' +
         '忘了密码？用本机的 <code>tools\\make-vault.ps1</code> 重新生成一份密文再 push 上来。';
       box.appendChild(vhint);
-      HOST.appendChild(box);
+      panelHost.appendChild(box);
       return;
     }
 
     if (!state.manifest) {
       box.appendChild(el('div', 'ec-admin__hint', '正在读取文章列表…'));
-      HOST.appendChild(box);
+      panelHost.appendChild(box);
       return;
     }
 
@@ -392,6 +582,7 @@
     list.forEach(function (cat) {
       var sec = el('div', 'ec-admin__cat');
       sec._cat = cat;
+      if (state.openSecs[cat]) sec.classList.add('is-open');
 
       var head = el('div', 'ec-admin__cat-head');
       var name = el('div', 'ec-admin__cat-name');
@@ -418,7 +609,9 @@
 
       head.onclick = function (e) {
         if (e.target.closest('.ec-admin__cat-ops')) return;
-        sec.classList.toggle('is-open');
+        var open = sec.classList.toggle('is-open');
+        if (open) state.openSecs[cat] = 1; else delete state.openSecs[cat];
+        saveOpenSecs();
       };
       sec.appendChild(head);
 
@@ -435,7 +628,7 @@
         var rm = el('button', 'ec-admin__mini ec-admin__mini--danger', '移出');
         rm.onclick = function () {
           setCats(p, catsOf(p).filter(function (c) { return c !== cat; }));
-          render();
+          renderPanel();
         };
         row.appendChild(rm);
         body.appendChild(row);
@@ -454,7 +647,7 @@
       box.appendChild(foot);
     }
 
-    HOST.appendChild(box);
+    panelHost.appendChild(box);
     syncBar();
   }
 
@@ -512,7 +705,7 @@
       try { localStorage.removeItem(LS_OPEN); } catch (e) {}
       state.unlocked = false;
       state.token = '';
-      render();
+      renderPanel();
     };
     bar.appendChild(lock);
 
@@ -533,6 +726,8 @@
       picker.appendChild(el('div', 'ec-admin__empty', '所有文章都已经在这个分区里了'));
       sec.appendChild(picker);
       sec.classList.add('is-open');
+      state.openSecs[cat] = 1;
+      saveOpenSecs();
       return;
     }
 
@@ -555,6 +750,8 @@
 
     sec.appendChild(picker);
     sec.classList.add('is-open');
+    state.openSecs[cat] = 1;
+    saveOpenSecs();
   }
 
   /* ---------------- 操作 ---------------- */
@@ -564,12 +761,12 @@
     if (!pw) return;
     if (!state.vault) {
       state.msg = { type: 'error', text: '还没找到保险箱文件 /ec-vault.json，先在本地生成一份再推上来' };
-      render();
+      renderPanel();
       return;
     }
     state.unlocking = true;
     state.msg = { type: 'info', text: '正在用密码解密令牌…' };
-    render();
+    renderPanel();
 
     openVault(state.vault, pw).then(function (token) {
       token = String(token || '').trim();
@@ -584,7 +781,7 @@
       state.unlocking = false;
       state.token = '';
       state.msg = { type: 'error', text: '解锁失败：' + e.message };
-      render();
+      renderPanel();
     });
   }
 
@@ -603,7 +800,7 @@
     if (!name) return;
     if (liveCats().indexOf(name) >= 0) {
       state.msg = { type: 'warn', text: '「' + name + '」已经存在了' };
-      render();
+      renderPanel();
       return;
     }
     state.cats.push(name);
@@ -611,21 +808,21 @@
       type: 'info',
       text: '已建好「' + name + '」。点它的「添加文章」把要放进去的文章勾上，再点保存，分区才会真正生成。'
     };
-    render();
+    renderPanel();
   }
 
   function removeCategory(cat) {
     var used = membersOf(cat);
     if (used.length) {
       state.msg = { type: 'warn', text: '「' + cat + '」下还有 ' + used.length + ' 篇文章，先把它们移出再删' };
-      render();
+      renderPanel();
       return;
     }
     if (!window.confirm('确认删除空分区「' + cat + '」？')) return;
     state.cats = state.cats.filter(function (c) { return c !== cat; });
     state.deleted.push(cat);
     state.msg = { type: 'info', text: '已删除「' + cat + '」' };
-    render();
+    renderPanel();
   }
 
   function save() {
@@ -634,7 +831,7 @@
 
     state.busy = true;
     state.msg = { type: 'info', text: '正在保存 0/' + todo.length + '…' };
-    render();
+    renderPanel();
 
     var done = 0, failed = [];
 
@@ -666,7 +863,7 @@
           cacheSet(cache);
           done++;
           state.msg = { type: 'info', text: '正在保存 ' + done + '/' + todo.length + '…' };
-          render();
+          renderPanel();
         }).catch(function (e) {
           failed.push(f.title + '（' + e.message + '）');
           delete state.pending[p];
@@ -682,7 +879,7 @@
           text: '已保存 ' + done + ' 篇。GitHub Actions 正在重新构建，约 1 分钟后刷新分类页就能看到新分区。'
         };
       }
-      render();
+      renderPanel();
     });
   }
 
@@ -698,8 +895,14 @@
       state.unlocked = /[?&]admin=1\b/.test(qs);
     }
 
+    loadOpenSecs();
     state.saveBtn = null;
-    render();
+
+    /* 看板：所有访客都拉，拉到了就替换原生列表 */
+    if (!state.board) loadBoard();
+    else renderBoard();
+
+    renderPanel();
     if (!state.unlocked) return;
 
     /* 每次打开都重新拉密文，隔着 git push 改了密码也能立刻生效 */
@@ -707,15 +910,15 @@
       state.vault = v;
       if (!v) {
         state.msg = { type: 'warn', text: '没找到 /ec-vault.json，先在本地跑 tools\\make-vault.ps1 生成密文再 push' };
-        render();
+        renderPanel();
         return;
       }
-      if (!withLoad || !state.token) { render(); return; }
+      if (!withLoad || !state.token) { renderPanel(); return; }
       load().then(function () {
-        render();
+        renderPanel();
       }).catch(function (e) {
         state.msg = { type: 'error', text: '读取失败：' + e.message };
-        render();
+        renderPanel();
       });
     });
   }
