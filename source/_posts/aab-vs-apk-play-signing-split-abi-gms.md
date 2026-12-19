@@ -3,7 +3,7 @@ title: "AAB 与 APK：切包、签名、Play Integrity 与 GMS"
 date: 2026-12-18 02:50:00
 description: "手写笔记整理：AAB 与 APK 的区别、apksigner/bundletool 分工、国内为何用不了 AAB、Play App Signing 两把钥匙、Play Integrity、split/universal 两种模式、ABI 与 API、GMS 三大核心包。"
 tags: ["Android", "AAB", "APK", "Play App Signing", "Play Integrity", "split", "universal", "bundletool", "apksigner", "系统底层", "resources.arsc", "resources.pb", "GMS", "protobuf", "Google", "防改包"]
-categories: ["加密与算法"]
+categories: ["系统底层"]
 ---
 国内做安卓的人大多绕开了 AAB（Android App Bundle）。这一篇把 AAB 和 APK 的差别、`apksigner` / `bundletool` 的分工、Play App Signing 的两把钥匙、Play Integrity、split 与 universal 两种模式，以及 ABI / API / GMS 这几个绕不开的名词讲清楚。
 

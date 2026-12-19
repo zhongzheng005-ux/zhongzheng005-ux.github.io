@@ -3,7 +3,7 @@ title: "Android 信任链：从 AVB 两步验证到 OTP 物理熔丝"
 date: 2026-12-18 02:40:00
 description: "手写笔记整理：Android 信任链——boot/boot.img、vbmeta、AVB 与 dm-verity 对比、AVB 两步验证、boot/init_boot/vendor_boot 分区由来、OTP/eFuse/Boot ROM、boot 为什么是信任链第一环。"
 tags: ["加密与算法", "AVB", "vbmeta", "dm-verity", "Android", "bootloader", "eFuse", "OTP", "Boot ROM", "系统底层", "init_boot", "vendor_boot", "SELinux", "GKI", "kernel", "boot.img", "OEM公钥"]
-categories: ["加密与算法"]
+categories: ["系统底层"]
 ---
 Android 的“信任”不是一次验签就结束的，它是一条从 **SoC 片上信任根** 一路走到 **内核 dm-verity** 的链子。这一篇把链子上的每一环拆开讲：bootloader 验什么、AVB 两步各干什么、vbmeta 里装了什么、boot 为什么被拆成三个分区、OTP 和 eFuse 又是什么。
 

@@ -3,7 +3,7 @@ title: "抓包与 Certificate Pinning：四种实现与定位方法"
 date: 2026-12-18 03:00:00
 description: "手写笔记整理：.so 与 ELF 的关系、抓包三件套（mitmdump/mitmweb/mitmproxy）、Certificate Pinning 的四种实现方式，以及每种在 APK 里的定位方法。"
 tags: ["抓包", "Certificate Pinning", "mitmproxy", "ELF", "so", "系统底层", "mitmdump", "mitmweb", "pin-set", "android"]
-categories: ["加密与算法"]
+categories: ["逆向工程"]
 ---
 抓包抓不到 HTTPS 流量，最常见的理由不是网络、也不是代理，而是 **Certificate Pinning**。这一篇讲三件事：`.so` 和 ELF 到底是什么关系、抓包工具了三件套、Pinning 的四种实现方式以及怎么在 APK 里定位它。
 

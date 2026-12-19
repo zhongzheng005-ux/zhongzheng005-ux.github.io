@@ -3,7 +3,7 @@ title: "文件格式与工具链：ELF、编码、dex/smali、JVM 与 ART"
 date: 2026-12-18 01:00:00
 description: "整理手写笔记：ELF 魔数与结构、BOM、DER/PEM、CRLF、DEFLATED、JAR/AAR、Java 到 dex/smali 编译链、JVM vs ART、axml 与 resources.arsc、Dalvik 虚拟机与指令集。"
 tags: ["Android", "ELF", "DER", "PEM", "JVM", "ART", "编译原理", "smali", "dex", "BOM", "CRLF", "AXML", "d8", "Kotlin", "Dalvik", "AAR", "JAR", "resources.arsc", "DEFLATE"]
-categories: ["逆向工程"]
+categories: ["系统底层"]
 ---
 ## 一、ELF：可执行文件的「档案袋」
 
