@@ -1,7 +1,7 @@
 ---
 title: "Frida 的 attach 与 spawn：两个时机，不是两种注入方式"
 date: 2026-12-20 16:24:00
-description: "attach 和 spawn 是时机不是注入方式；frida-server 必须 root 因为注入 = ptrace；Java.use 与 Memory.readByteArray 共存的物理原因；hook 只是 Frida 的一半。以慧生活脱壳为例。"
+description: "attach 和 spawn 是时机不是注入方式；frida-server 必须 root 因为注入 = ptrace；Java.use 与 Memory.readByteArray 共存的物理原因；hook 只是 Frida 的一半；为什么不能一律用 spawn、attach 能干的 spawn 能不能干。以慧生活脱壳为例。"
 tags: ["Frida", "spawn", "attach", "ptrace", "hook"]
 categories: ["逆向工程"]
 ---
@@ -27,6 +27,68 @@ categories: ["逆向工程"]
 
 - 要抓的事发生在 App 启动最早期 → 用 spawn。
 - 要拿到启动之后才产生的结果 → 用 attach。
+
+## spawn 能全包吗：attach 能干的 spawn 也能干？
+
+先确认对的一半：spawn 内部就是 `spawn(pkg)` → `attach(pid)` → `resume(pid)`，resume 之后拿到的 session 和 attach 出来的完全同构。「spawn 后面会变成 attach」这句话机制上没错。
+
+但「变成 attach」只说 resume 之后。在那之前，两个进程的历史不一样：
+
+- **attach**：进程是用户或系统启动的，你进场时它已经运行了一段时间——有 Intent、有登录态、有已经解密的 dex、有已经跑完的初始化。你是晚到的。
+- **spawn**：进程是 Frida 启动的，从第 0 条指令起身上就挂着 ptrace。你到得早，但整个启动过程被改变了。
+
+### 不能一律 spawn 的四个原因
+
+1. **有些目标根本 spawn 不了**
+   - 不属于「可启动 App」的进程：`system_server`、zygote、init、native daemon——只能 attach
+   - App 的子进程：`:remote`、`:sandbox`、WebView 渲染进程、推送进程。`device.spawn` 只启动主进程；子进程是后来 fork 出来的，要用 `device.enable_spawn_gating()` 等 `spawn-added` 再 attach
+   - 已经在运行的进程：spawn 要先结束掉已有实例再冷启动，状态也跟着没了
+
+2. **spawn 替你决定了启动方式**
+   spawn 只能走默认 launcher 入口（MAIN/LAUNCHER 的 Intent）。用户从通知点进来、从别的 App deep link 跳进来、带 extras 的 Intent、桌面快捷方式参数——这些路径 spawn 复现不了。目标代码只在某条路径上执行时，spawn 进去等于走错入口。热启动（App 还在后台被系统保留）的状态也拿不到。
+
+3. **你在 t=0 就在场，启动期检查看得见你**
+   壳、反调试、反 Frida 的检查如果发生在启动最早期，spawn 进去时 tracer 已经在 `/proc/self/status` 的 `TracerPid` 里、frida 的 so 已经在 maps 里、`gum-js-loop` 线程已经在跑。attach 的做法是「让这些检查跑完再进场」，只跑一次的检查就能绕过去。
+
+4. **时序要自负，状态要重来**
+   spawn 后你得在 resume 前把脚本 load 完；脚本慢，启动被拖慢，时间校验会失败。要在「目标对象已经产生」的那一刻动手，得自己轮询或 hook 等：
+
+```javascript
+// spawn + resume 之后：等壳把 dexElements 填满再 dump
+function waitDex() {
+  Java.perform(function () {
+    Java.choose('dalvik.system.BaseDexClassLoader', {
+      onMatch: function (inst) {
+        var els = inst.pathList.value.dexElements.value;
+        if (els.length >= 11) dumpDex(els);   // 壳已经吐完
+        else setTimeout(waitDex, 200);
+      }
+    });
+  });
+}
+```
+
+### 反过来，attach 干不了的（spawn 的独有地盘）
+
+- `Application` 构造、`attachBaseContext` 开头、静态初始化、`ContentProvider.onCreate`（在 Application 之前）——attach 永远看不到，进程已经跑完了
+- 阻止只在启动期执行一次的检查
+
+所以两者不是「谁包含谁」，而是两条准入路径：
+
+| 要抓的事 | 用哪个 |
+|---|---|
+| 启动最早期、第一个静态初始化 | spawn（唯一选择） |
+| 进程已经由用户或系统启动，要它现在的状态 | attach |
+| 子进程、系统进程 | attach（等它出现后） |
+| 只跑一次的启动期检查，想绕过去 | attach（等检查跑完再进） |
+
+### 回到慧生活：必须 attach 的准确含义
+
+前面说「慧生活必须 attach」，说的是那份脚本：attach 进去时壳已经解完密，遍历 `dexElements` 就能 dump，一步到位。
+
+如果强行使用 spawn，原理上可行，但要多做三件事：等壳把 dex 吐完（上面那段轮询，或 hook `attachBaseContext` 返回）、接受一次冷启动把用户状态清零、承担启动期被壳检测的风险。所以准确的说法是「这套流程里 spawn 只会更麻烦」，不是「spawn 原理上做不到」。前面那句「spawn 也能在之后拿到东西，等于变成 attach」本身就是这个意思。
+
+**一句话**：spawn 不是「更早的 attach」——它相当于替你按下启动键。你要的是「用户按了启动键的那个进程」时，spawn 再早也变不出来。
 
 ## 慧生活为什么必须 attach
 
