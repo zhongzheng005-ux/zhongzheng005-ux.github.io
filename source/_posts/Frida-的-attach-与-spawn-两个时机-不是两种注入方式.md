@@ -1,7 +1,7 @@
 ---
 title: "Frida 的 attach 与 spawn：两个时机，不是两种注入方式"
 date: 2026-12-20 16:24:00
-description: "attach 和 spawn 是时机不是注入方式；frida-server 必须 root 因为注入 = ptrace；Java.use 与 Memory.readByteArray 共存的物理原因；hook 只是 Frida 的一半；为什么不能一律用 spawn、attach 能干的 spawn 能不能干；Frida 除了 hook 还能干什么（简要）。以慧生活脱壳为例。"
+description: "attach 和 spawn 是时机不是注入方式；frida-server 必须 root 因为注入 = ptrace；Java.use 与 Memory.readByteArray 共存的物理原因；hook 只是 Frida 的一半；为什么不能一律用 spawn、attach 能干的 spawn 能不能干；Frida 除了 hook 还能干什么（简要）；hook 与其他能力的区别（精简）。以慧生活脱壳为例。"
 tags: ["Frida", "spawn", "attach", "ptrace", "hook"]
 categories: ["逆向工程"]
 ---
@@ -131,3 +131,19 @@ hook 是动作，Frida 是提供这个动作的平台。hook 的手段有改 sma
 | 追踪执行流 | `Stalker.follow` | 看分支走向、覆盖率、找加密入口 |
 
 一句话：**hook 只是 Frida 的一个功能，「读、写、调、枚举、追踪」才是它能脱壳、能调签名函数、能写调度器的原因。**
+
+## hook 与其他能力的区别
+
+一句话：hook 是「函数被调用的那一刻插一脚」，表里其他能力大多「不用等调用，你随时能用」。
+
+| 类别 | 例子 | 等目标调用 | 改行为 |
+|---|---|---|---|
+| **hook** | `Interceptor.attach`、`Java.use(x).m.implementation =` | 要 | 改执行流 |
+| 观察 | `Memory.readByteArray` / `Memory.scan`、`enumerateLoadedClasses`、`Stalker.follow` | 不用 | 只读，不改 |
+| 直接操作 | `Memory.writeU8`、`Memory.patchCode`、主动调用 `Java.use(x).foo()` | 不用，你发起 | 改数据/内存 |
+| 基础设施 | `device.spawn/attach/resume`、`rpc.exports` | — | 给你自己用 |
+
+- **触发者不同**：hook 是「函数调你」（App 调 `foo`，你的代码被唤起）；主动调用是「你调函数」；读内存、枚举是你随时主动去查。
+- **改不改执行流**：hook 让函数调用先跳进你的代码；读内存/枚举不碰执行流；`Stalker.follow` 只记录不修改，不算 hook。
+- **`Memory.patchCode` 不算 hook**：它是「改指令」这个动作，hook 是「改指令并接管执行」的目的。
+- 一句话记：**hook = 被动、时刻、改执行；其他大多是主动、随时、读或写。**
