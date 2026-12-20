@@ -1,7 +1,7 @@
 ---
 title: "Frida 的 attach 与 spawn：两个时机，不是两种注入方式"
 date: 2026-12-20 16:24:00
-description: "attach 和 spawn 是时机不是注入方式；frida-server 必须 root 因为注入 = ptrace；Java.use 与 Memory.readByteArray 共存的物理原因；hook 只是 Frida 的一半；为什么不能一律用 spawn、attach 能干的 spawn 能不能干。以慧生活脱壳为例。"
+description: "attach 和 spawn 是时机不是注入方式；frida-server 必须 root 因为注入 = ptrace；Java.use 与 Memory.readByteArray 共存的物理原因；hook 只是 Frida 的一半；为什么不能一律用 spawn、attach 能干的 spawn 能不能干；Frida 除了 hook 还能干什么（简要）。以慧生活脱壳为例。"
 tags: ["Frida", "spawn", "attach", "ptrace", "hook"]
 categories: ["逆向工程"]
 ---
@@ -116,3 +116,18 @@ JS 跑在目标进程内部的一个 V8 引擎里，和 App 的 Java 代码共�
 ## hook 与 Frida 的关系
 
 hook 是动作，Frida 是提供这个动作的平台。hook 的手段有改 smali/字节码、Xposed/LSPosed、Frida Interceptor、inline/PLT hook；Frida 除此之外还能读内存、主动调用方法、枚举类、直接改内存。hook 是 Frida 最出名的一项功能，但不是它的全部。
+
+## 除了 hook，Frida 还能干什么（简要）
+
+| 能力 | 走哪条 | 用途 |
+|---|---|---|
+| 读内存、搜特征 | `Memory.readByteArray` / `Memory.scan` | dump dex、找密钥、查 `/proc/self/maps` |
+| 写内存、改指令 | `Memory.writeU8` / `Memory.patchCode` | 改判断、改 `strcmp` 返回值，不落盘 |
+| 主动调用 | `Java.use` / `Java.choose` / `NativeFunction` | 直接调签名、解密函数拿真返回值，不等 App 触发 |
+| 枚举 | `Java.enumerateLoadedClasses` / `Process.enumerateRanges` | 不知道类名、so、内存段时先拉清单 |
+| 调 native / libc | `NativeFunction` | 在进程内当 C 用：写文件、调 syscall |
+| 进程控制 | `device.spawn` / `attach` / `resume` | 自己写调度器 |
+| 暴露给 Python | `rpc.exports` | JS 管内、Python 管流程，脱壳脚本的标准形态 |
+| 追踪执行流 | `Stalker.follow` | 看分支走向、覆盖率、找加密入口 |
+
+一句话：**hook 只是 Frida 的一个功能，「读、写、调、枚举、追踪」才是它能脱壳、能调签名函数、能写调度器的原因。**
