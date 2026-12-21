@@ -2,7 +2,7 @@
 title: "Frida：attach 与 spawn，凭什么能一边读 Java 一边读内存"
 date: 2026-12-20 16:24:00
 description: "attach 和 spawn 是时机不是注入方式；Frida 三层结构；frida-server 必须 root 因为注入 = ptrace；慧生活脱壳为什么必须 attach；Java.use 与 Memory.readByteArray 共存的物理原因；从进程隔离到 ptrace 注入、frida-agent.so、daemon、内联 hook 与 ArtMethod 入口指针的完整展开；hook 只是 Frida 的一部分；Frida 还能干什么；hook 与其他能力的区别。"
-tags: ["Frida", "spawn", "attach", "ptrace", "hook", "逆向工程", "脱壳"]
+tags: ["Frida", "spawn", "attach", "ptrace", "hook", "注入", "动态插桩", "进程注入", "内存读写", "虚拟地址空间", "逆向工程", "脱壳", "壳", "attachBaseContext", "dexElements", "BaseDexClassLoader", "dex", "smali", "ART", "Dalvik", "JVM", "ArtMethod", "ClassLinker", "JNI", "JNIEnv", "libart", "Java.use", "Java.choose", "so", "ELF", "libc", "gum", "gumjs", "Interceptor", "Stalker", "trampoline", "inline hook", "mprotect", "mmap", "dlopen", "frida-server", "frida-agent", "frida-gadget", "daemon", "QuickJS", "V8", "JS 引擎", "rpc.exports", "root", "Android"]
 categories: ["逆向工程"]
 ---
 attach 和 spawn 不是两种注入方式，而是两个进场时机。选错时机，等于在错误的时间点做正确的事 —— 慧生活用 spawn 会拿到 0 个在内存里的 dex。
