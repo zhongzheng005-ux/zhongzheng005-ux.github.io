@@ -1,121 +1,219 @@
 ---
-title: "Frida 的 attach 与 spawn：两个时机，不是两种注入方式"
+title: "Frida：attach 与 spawn，凭什么能一边读 Java 一边读内存"
 date: 2026-12-20 16:24:00
-description: "attach 和 spawn 是时机不是注入方式；frida-server 必须 root 因为注入 = ptrace；Java.use 与 Memory.readByteArray 共存的物理原因；hook 只是 Frida 的一半；为什么不能一律用 spawn、attach 能干的 spawn 能不能干；Frida 除了 hook 还能干什么（简要）；hook 与其他能力的区别（精简）。以慧生活脱壳为例。"
-tags: ["Frida", "spawn", "attach", "ptrace", "hook"]
+description: "attach 和 spawn 是时机不是注入方式；Frida 三层结构；frida-server 必须 root 因为注入 = ptrace；慧生活脱壳为什么必须 attach；Java.use 与 Memory.readByteArray 共存的物理原因；hook 只是 Frida 的一部分；Frida 还能干什么；hook 与其他能力的区别。"
+tags: ["Frida", "spawn", "attach", "ptrace", "hook", "逆向工程", "脱壳"]
 categories: ["逆向工程"]
 ---
-把 attach 和 spawn 当成两种注入方式、随便选一个使用，是最常见的误解。它们的关键区别在于**时机**不同：选错时机，就等于在错误的时间点执行正确的操作，结果仍然失败。
+attach 和 spawn 不是两种注入方式，而是两个进场时机。选错时机，等于在错误的时间点做正确的事 —— 慧生活用 spawn 会拿到 0 个在内存里的 dex。
 
-## 一句话区别
+## 0 先说清楚你卡在哪
 
-- **spawn**：我先进场，你再开跑。启动 App，但让它暂停在第一行代码之前；等你注入完脚本后再放行。
-- **attach**：你先跑，我中途插进去。App 已经正常运行，你直接接管它。
+四个问题不是四个知识点，是三层认知叠在一起：
 
-## 对照
+| 你以为的 | 实际的 | 后果 |
+|---|---|---|
+| attach 和 spawn 是「两种注入方式」，随便选 | 是两个时机，选错等于在错误的时间点做正确的事 | 慧生活用 spawn 会拿到 0 个在内存里的 dex |
+| frida-server 要 root 是因为「权限大」 | 因为它的活是把代码塞进别人的进程，这在 Linux 内核里只有 ptrace 一条路，普通 App 没有这个权限 | 说不清为什么必须 root，也就说不清为什么非 root 设备搞不了 |
+| hook 和 Frida 是两件事 | hook 是动作，Frida 是提供这个动作的平台 | 「我会 hook」和「我会 Frida」在对方听来是一回事 |
+
+## 1 一句话答案表
+
+| 题号 | 一句话答案 |
+|---|---|
+| Q089 | spawn = 我先进场，你再开跑（启动即暂停在第一行代码之前）；attach = 你先跑，我中途插进去（进程已在运行时接手） |
+| Q090 | 慧生活要等壳在 attachBaseContext 里把 9 个 dex 解密完塞进 dexElements 之后再去捡；spawn 时机太早，那会儿 dexElements 只有 base.apk 一个元素 |
+| Q091 | 电脑上的 frida → 手机上的 frida-server（root）→ 目标进程内的 JS 引擎。必须 root 是因为注入 = ptrace，普通 App 没这个权限 |
+| Q092 | Frida 是平台，hook 是它最常用的一种用法。Frida 还能读内存、调任意方法、替换返回值、主动调用函数 —— 这些都不叫 hook |
+
+## 2 三层结构（先把这个记住，其余都挂在这上面）
+
+```
+┌─────────────────────────────────────────────┐
+│ ① 你的电脑                                   │
+│    frida / frida-tools（Python 包）           │
+│    frida-ps / frida -U -f ... 这些命令         │
+└──────────────────┬──────────────────────────┘
+                   │ USB / TCP
+┌──────────────────▼──────────────────────────┐
+│ ② 手机上的 frida-server                       │
+│    /data/local/tmp/fs16（16.7.19 arm64）      │
+│    必须有 root —— 它要去 ptrace 别的进程       │
+└──────────────────┬──────────────────────────┘
+                   │ ptrace + 注入
+┌──────────────────▼──────────────────────────┐
+│ ③ 目标 App 进程内的 JS 引擎（frida-agent.so） │
+│    跑你写的 JS。它在进程内部，共享地址空间，   │
+│    所以既能 Java.use()，又能 Memory.readByteArray() │
+└─────────────────────────────────────────────┘
+```
+
+为什么 frida-server 必须 root：
+
+1. 在 Linux/Android 上，一个进程要「把自己的代码写进另一个进程并让它执行」，内核只给了一条路 —— ptrace。
+2. ptrace 的权限模型是：只能 attach 同类 uid 的进程，或者你有 CAP_SYS_PTRACE。
+3. 目标 App 跑在它自己的沙箱 uid 里（慧生活是 com.cloudora.android 对应的 uid），普通 shell attach 不了它。
+4. frida-server 以 root 跑在设备上，拿到了 ptrace 权限，所以能 attach 任何 App。
+5. 这也是为什么「非 root 设备 + 官方版 Frida」基本走不通：没有一方能拿到 ptrace 权限。
+
+> 顺带一个面试常问的：frida-server 被人检测怎么办 —— 检测点通常有三个：①进程名/端口（fs16 改名、非默认端口 27042）②/proc/self/maps 里有没有 frida 的 so ③线程名（gum-js-loop、gmain、pool-frida）。写反检测也是从这三处下手。
+
+## 3 attach vs spawn
 
 | | spawn | attach |
 |---|---|---|
-| 命令行 | `frida -U -f com.xxx -l a.js` | `frida -U com.xxx -l a.js` |
-| Python API | `device.spawn([pkg])` → `device.attach(pid)` → `device.resume(pid)` | `device.attach(pid)` |
-| 好处 | 能抓到启动最早发生的事：`Application` 构造、`attachBaseContext` 开头、静态初始化 | 不用抢时序，进程状态稳定 |
-| 坏处 | 时序需要自己负责；App 有反调试时更容易被 `ptrace` 检测到 | 抓不到启动阶段已经发生过的事 |
+| 一句话 | 我先进场，你再开跑 | 你先跑，我中途插进去 |
+| 实际动作 | 启动 App 但暂停在第一行代码之前，等你注入完脚本再放行 | App 已经正常运行，你直接接管 |
+| 命令行 | `frida -U -f com.xxx -l a.js`（`-f` = spawn） | `frida -U com.xxx -l a.js`（不给 `-f`，或先 `-U -F`） |
+| Python API | `device.spawn([pkg])` → `session = device.attach(pid)` → `device.resume(pid)` | `pid = get_pid(pkg)` → `session = device.attach(pid)` |
+| 好处 | 能抓到最早发生的事（Application 构造、attachBaseContext 开头、静态初始化） | 不用抢时序，进程状态稳定，脚本写起来简单 |
+| 坏处 | 时序自己负责：太早拿不到还没产生的东西；App 有反调试时 spawn 更容易被 ptrace 检测 | 抓不到 App 启动阶段已经发生过的事 |
+| 适用 | 要 hook 静态初始化、要阻止某项检查在最开始就执行 | 要在运行中途观察、要拿「已经算好的结果」 |
 
-最反直觉的一条是：**spawn 之后等一会儿也能拿到后产生的数据，但这不算 spawn 的优势，而叫「spawn 之后又等了一会儿」，等于变成了 attach。**
+最反直觉的一条，也是 Q090 的答案：
 
-因此，判断的标准是：
+> spawn 也能在「之后」拿到东西 —— 但那不叫 spawn 的优势，那叫「spawn 之后又等了一会儿」，等于变成了 attach。
 
-- 要抓的事发生在 App 启动最早期 → 用 spawn。
-- 要拿到启动之后才产生的结果 → 用 attach。
+所以判断标准不是「哪个更强」，而是：
 
-## spawn 能全包吗：attach 能干的 spawn 也能干？
+- 我要抓的事发生在 App 启动的最早期（早于我注入脚本）→ 必须 spawn。
+- 我要抓的事发生在启动之后 / 需要 App 先跑一段才有 → 必须 attach。
 
-先确认对的一半：spawn 内部就是 `spawn(pkg)` → `attach(pid)` → `resume(pid)`，resume 之后拿到的 session 和 attach 出来的完全同构。「spawn 后面会变成 attach」这句话机制上没错。
+## 4 慧生活为什么必须 attach（把两条事实接起来）
 
-但「变成 attach」只说 resume 之后。在那之前，两个进程的历史不一样：
+事实一：壳在 `MyApplication.attachBaseContext()` 里解密 9 个 dex，然后塞进 `BaseDexClassLoader.pathList.dexElements`。
 
-- **attach**：进程是用户或系统启动的，你进场时它已经运行了一段时间——有 Intent、有登录态、有已经解密的 dex、有已经跑完的初始化。你是晚到的。
-- **spawn**：进程是 Frida 启动的，从第 0 条指令起身上就挂着 ptrace。你到得早，但整个启动过程被改变了。
+事实二：在 `attachBaseContext` 执行之前，进程里的 `dexElements` 只有 `base.apk` 里那一个（29 个垃圾类的 stub dex）。
 
-### 不能一律 spawn 的四个原因
+两条接起来：
 
-1. **有些目标根本 spawn 不了**
-   - 不属于「可启动 App」的进程：`system_server`、zygote、init、native daemon——只能 attach
-   - App 的子进程：`:remote`、`:sandbox`、WebView 渲染进程、推送进程。`device.spawn` 只启动主进程；子进程是后来 fork 出来的，要用 `device.enable_spawn_gating()` 等 `spawn-added` 再 attach
-   - 已经在运行的进程：spawn 要先结束掉已有实例再冷启动，状态也跟着没了
-
-2. **spawn 替你决定了启动方式**
-   spawn 只能走默认 launcher 入口（MAIN/LAUNCHER 的 Intent）。用户从通知点进来、从别的 App deep link 跳进来、带 extras 的 Intent、桌面快捷方式参数——这些路径 spawn 复现不了。目标代码只在某条路径上执行时，spawn 进去等于走错入口。热启动（App 还在后台被系统保留）的状态也拿不到。
-
-3. **你在 t=0 就在场，启动期检查看得见你**
-   壳、反调试、反 Frida 的检查如果发生在启动最早期，spawn 进去时 tracer 已经在 `/proc/self/status` 的 `TracerPid` 里、frida 的 so 已经在 maps 里、`gum-js-loop` 线程已经在跑。attach 的做法是「让这些检查跑完再进场」，只跑一次的检查就能绕过去。
-
-4. **时序要自负，状态要重来**
-   spawn 后你得在 resume 前把脚本 load 完；脚本慢，启动被拖慢，时间校验会失败。要在「目标对象已经产生」的那一刻动手，得自己轮询或 hook 等：
-
-```javascript
-// spawn + resume 之后：等壳把 dexElements 填满再 dump
-function waitDex() {
-  Java.perform(function () {
-    Java.choose('dalvik.system.BaseDexClassLoader', {
-      onMatch: function (inst) {
-        var els = inst.pathList.value.dexElements.value;
-        if (els.length >= 11) dumpDex(els);   // 壳已经吐完
-        else setTimeout(waitDex, 200);
-      }
-    });
-  });
-}
+```
+spawn 注入的时刻
+  └─ App 还没执行到 attachBaseContext
+     └─ 壳还没解密
+        └─ dexElements.length == 1（只有 stub）
+           └─ 你这时候去 dump，只能 dump 到那 30 个垃圾类  ← 白干
 ```
 
-### 反过来，attach 干不了的（spawn 的独有地盘）
+```
+attach 注入的时刻
+  └─ App 已经跑起来（壳解完密了）
+     └─ dexElements.length == 11（1 个 stub + 9 个真身 + 1 个待确认）
+        └─ 遍历 dexElements，逐个导出 dex 字节  ← 这就是成功的路径
+```
 
-- `Application` 构造、`attachBaseContext` 开头、静态初始化、`ContentProvider.onCreate`（在 Application 之前）——attach 永远看不到，进程已经跑完了
-- 阻止只在启动期执行一次的检查
+实证：`D:\dsh-moved\dsh\analysis-hsh\fr.py` 全文里 `spawn` 出现 0 次，`.attach(` 只出现 1 次：
 
-所以两者不是「谁包含谁」，而是两条准入路径：
+```python
+pid = get_pid()          # adb shell pidof com.cloudora.android
+session = dev.attach(pid)  # ← 唯一一次，attach
+script = session.create_script(js)
+script.load()
+# 等 ###DONE### 握手，再 sleep(1.0) 后 detach（防 killed by signal）
+```
 
-| 要抓的事 | 用哪个 |
+一句话记：脱壳是「捡壳吐出来的东西」，所以你得等它吐完 —— 这是 attach 的活。
+
+## 5 为什么同一份脚本里既能 `Java.use()` 又能 `Memory.readByteArray()`
+
+这是 Frida 最容易被漏掉的设计点，也是它能脱壳的根本原因。
+
+| 能力 | 走哪条路 | 说白了 |
+|---|---|---|
+| `Java.use('com.x.Y')` | frida-java-bridge 读 libart 的内部结构（类、ArtMethod），调用时经 JNIEnv | 拿类、拿方法、改返回值 —— 你在 Java 语义层操作 |
+| `Memory.readByteArray(addr, size)` | 直接读目标进程的虚拟地址空间 | 不管那块内存是什么，按地址读字节 —— 你在内存层操作 |
+
+两者能共存的原因：你的 JS 跑在目标进程内部的一个 JS 引擎里，它和 App 的 Java 代码共享同一个地址空间。所以：Java 层的对象能拿到它的内存地址，内存地址也能被包装回 Java 对象。
+
+慧生活的 dump 脚本就是这两层拼起来用的：
+
+```javascript
+Java.perform(function () {
+  // ① Java 层：拿到 BaseDexClassLoader 实例
+  Java.choose('dalvik.system.BaseDexClassLoader', {
+    onMatch: function (inst) {
+      // ② Java 层：读它的 pathList → dexElements 数组
+      var elements = inst.pathList.value.dexElements.value
+      console.log('dexElements.length =', elements.length)   // 慧生活 11，正常 1
+      for (var i = 0; i < elements.length; i++) {
+        // ③ Java 层：从 DexFile 拿数据指针 + 大小
+        var dexFile = elements[i].dexFile.value
+        // ④ 内存层：按 (指针, 长度) 直接把字节抠出来
+        var bytes = Memory.readByteArray(ptr(dexFile.mCookie.value), dexFile.mFileSize)
+        // 写出到文件...
+      }
+    }
+  })
+})
+```
+
+为什么第 ③④ 步是本次脱壳的技术核心：壳可以把文件头改成假的（`file_size` 改大、`data_off/data_size` 只描述 61,096 B 的 stub），但它不能改自己加载 dex 时用的那两个 qword（数据指针 + 长度）—— 改了它自己也跑不起来。所以「按指针 + 长度取」永远比「按文件顺序扫」可靠。
+
+> 这也是 Q060 那个反问（「为什么假 dex 后面不能放垃圾误导你」）的正面回答：垃圾骗不过按指针取的人，只骗得过按顺序扫的人。
+
+## 6 hook 和 Frida 是什么关系（Q092）
+
+先纠正一个常见说法：「hook 是一种技术，Frida 是 hook 工具」—— 对，但只说了一半，会让人以为 Frida 只会 hook。
+
+```
+hook（动作）
+  定义：在不改原程序的前提下，让某个函数/方法在调用时先经过你的代码
+  手段有很多：
+    ├─ 改 smali / 改字节码      （静态，要重打包）
+    ├─ Xposed / LSPosed         （改 ART 的方法入口，进程级）
+    ├─ Frida Interceptor        （改内存里的函数入口，运行时）
+    └─ inline hook / PLT hook   （native 层改指令）
+
+Frida（平台）
+  = 注入能力 + JS 运行时 + 一整套 API
+    ├─ hook：Interceptor.attach / Java.use(x).m.implementation =
+    ├─ 读内存：Memory.readByteArray / Memory.scan
+    ├─ 主动调用：Java.perform 里直接 new / 调任意方法
+    ├─ 枚举：Java.choose / enumerateLoadedClasses
+    └─ 直接改：Memory.patchCode / 写内存
+```
+
+一句话：hook 是 Frida 能干的事里最出名的一件，不是它的全部。说「我用 Frida 做过 hook」是准确的；说「Frida 就是用来 hook 的」会低估它，也会让人以为你不会 dump 内存那一半。
+
+## 7 一张图串起这四题
+
+```
+我要观察一个 App
+  ├─ 什么时候进场？
+  │    ├─ 要抓启动最早的事  → spawn（我先进场，你再开跑）
+  │    └─ 要拿启动后的结果  → attach（你先跑，我中途插）★慧生活
+  ├─ 我怎么进去？
+  │    └─ ptrace（所以 frida-server 必须 root）
+  ├─ 进去之后我在哪？
+  │    └─ 目标进程内的 JS 引擎，和 App 共享地址空间
+  └─ 我能干什么？
+       ├─ Java 语义层（Java.use / Java.choose）
+       └─ 内存层（Memory.*）   ← 两层之间能互相转换，这才是脱壳的根
+```
+
+## 8 记忆锚点
+
+- spawn = pre-emptive（我先占位）；attach = mid-flight（中途登机）
+- 慧生活 = attach，因为「脱壳是捡壳吐出来的东西，得等它吐完」
+- 必须 root，因为注入 = ptrace
+- hook 只是 Frida 的一半，另一半是读内存 —— 而脱壳用的是另一半
+
+## 9 自测三问
+
+1. 慧生活如果硬用 spawn，会发生什么？为什么？（答：dump 到的只有 stub dex，因为 `attachBaseContext` 还没跑）
+2. 你的脚本里 `Java.use` 和 `Memory.readByteArray` 能同时用，物理原因是什么？（答：JS 跑在目标进程内部，与 App 共享地址空间）
+3. 说「Frida 是 hook 工具」错在哪？（答：漏了内存读写/主动调用/枚举，而脱壳恰好靠这些）
+
+## 附：本项目实证文件
+
+| 文件 | 说明 |
 |---|---|
-| 启动最早期、第一个静态初始化 | spawn（唯一选择） |
-| 进程已经由用户或系统启动，要它现在的状态 | attach |
-| 子进程、系统进程 | attach（等它出现后） |
-| 只跑一次的启动期检查，想绕过去 | attach（等检查跑完再进） |
-
-### 回到慧生活：必须 attach 的准确含义
-
-前面说「慧生活必须 attach」，说的是那份脚本：attach 进去时壳已经解完密，遍历 `dexElements` 就能 dump，一步到位。
-
-如果强行使用 spawn，原理上可行，但要多做三件事：等壳把 dex 吐完（上面那段轮询，或 hook `attachBaseContext` 返回）、接受一次冷启动把用户状态清零、承担启动期被壳检测的风险。所以准确的说法是「这套流程里 spawn 只会更麻烦」，不是「spawn 原理上做不到」。前面那句「spawn 也能在之后拿到东西，等于变成 attach」本身就是这个意思。
-
-**一句话**：spawn 不是「更早的 attach」——它相当于替你按下启动键。你要的是「用户按了启动键的那个进程」时，spawn 再早也变不出来。
-
-## 慧生活为什么必须 attach
-
-壳会在 `MyApplication.attachBaseContext()` 里解密 9 个 dex，并把它们塞进 `BaseDexClassLoader.pathList.dexElements`。在 `attachBaseContext` 执行之前，`dexElements` 里只有 `base.apk` 那一个 stub dex（只有 30 个垃圾类）。
-
-所以，spawn 注入的时刻，壳还没有解密，dump 到的只有 stub；attach 时壳已经解完密，`dexElements.length == 11`（1 个 stub、9 个真身和 1 个待确认），逐个遍历导出才行。
-
-一句话：脱壳是捡壳吐出来的东西，得等它吐完，这是 attach 的活。
-
-## 为什么 frida-server 必须 root
-
-在 Linux/Android 上，把代码写进别的进程只有 ptrace 一条路；而 ptrace 只能 attach 同类 uid 的进程，或者要求调用方拥有 `CAP_SYS_PTRACE` 权限。目标 App 跑在自己的沙箱 uid 里，普通 shell 无法 attach 它；frida-server 以 root 身份运行，才拿到这个权限。
-
-检测 frida-server 通常看三处：进程名与端口（改名、非默认端口 27042）、`/proc/self/maps` 里有没有 frida 的 so、线程名（`gum-js-loop`、`gmain`、`pool-frida`）。
-
-## 为什么 Java.use 和 Memory.readByteArray 能一起用
-
-JS 跑在目标进程内部的一个 V8 引擎里，和 App 的 Java 代码共享同一个地址空间。
-
-- `Java.use()` 走 ART 暴露给 JNI 的反射接口，在 Java 语义层操作。
-- `Memory.readByteArray()` 直接读虚拟地址空间，在内存层操作。
-
-两层之间能互相转换，脱壳就靠这个：从 `dexElements` 找到 `DexFile` 的 `mCookie`（数据指针）和 `mFileSize`，按指针和长度取字节。壳能改文件头的 `file_size` 来造假，却改不了自己加载 dex 时用的那两个 qword（数据指针 + 长度），改了它自己就跑不起来。
-
-## hook 与 Frida 的关系
-
-hook 是动作，Frida 是提供这个动作的平台。hook 的手段有改 smali/字节码、Xposed/LSPosed、Frida Interceptor、inline/PLT hook；Frida 除此之外还能读内存、主动调用方法、枚举类、直接改内存。hook 是 Frida 最出名的一项功能，但不是它的全部。
+| `D:\dsh-moved\dsh\analysis-hsh\fr.py` | Frida 调度器：`get_pid()` 走 `adb shell pidof`，最多 5 次重试，`dev.attach(pid)`，`###DONE###` 握手，`sleep(1.0)` 后 detach 防 `killed by signal` |
+| `...\js\00_ping.js` | 连通性自检 |
+| `...\js\01_enum_classes.js` | 枚举已加载类 |
+| `...\js\04_scan_dex_mem.js` / `05_discover_dex.js` | 在内存里找 dex 魔数 |
+| `...\js\06_dump_dex.js` / `11_dump_real_dex.js` | 按 dexElements 导出真身 |
+| `...\js\07_probe_dexfile.js` | 探 `DexFile` 结构（mCookie / mFileSize） |
 
 ## 除了 hook，Frida 还能干什么（简要）
 
