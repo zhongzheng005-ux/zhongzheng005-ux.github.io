@@ -1,7 +1,7 @@
 ---
 title: "Frida：attach 与 spawn，凭什么能一边读 Java 一边读内存"
 date: 2026-12-20 16:24:00
-description: "attach 和 spawn 是时机不是注入方式；Frida 三层结构；frida-server 必须 root 因为注入 = ptrace；慧生活脱壳为什么必须 attach；Java.use 与 Memory.readByteArray 共存的物理原因；hook 只是 Frida 的一部分；Frida 还能干什么；hook 与其他能力的区别。"
+description: "attach 和 spawn 是时机不是注入方式；Frida 三层结构；frida-server 必须 root 因为注入 = ptrace；慧生活脱壳为什么必须 attach；Java.use 与 Memory.readByteArray 共存的物理原因；从进程隔离到 ptrace 注入、frida-agent.so、daemon、内联 hook 与 ArtMethod 入口指针的完整展开；hook 只是 Frida 的一部分；Frida 还能干什么；hook 与其他能力的区别。"
 tags: ["Frida", "spawn", "attach", "ptrace", "hook", "逆向工程", "脱壳"]
 categories: ["逆向工程"]
 ---
