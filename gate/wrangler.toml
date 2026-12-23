@@ -1,0 +1,14 @@
+name = "blog-gate"
+main = "worker.js"
+compatibility_date = "2026-12-20"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "none"
+
+[[kv_namespaces]]
+binding = "GATE"
+id = "78cc91147094422d82984d9d1181479a"

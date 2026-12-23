@@ -19,3 +19,10 @@ Thumbs.db
 
 # 多配置
 _multiconfig.yml
+
+# 门禁 Worker：构建产物、依赖、本机密钥不入库
+gate/public/
+gate/node_modules/
+gate/.wrangler/
+gate/config.json
+gate/.dev.vars

@@ -1,0 +1,13 @@
+{
+  "name": "blog-gate",
+  "private": true,
+  "type": "module",
+  "description": "博客访问门禁：Cloudflare Worker + 本机开关脚本",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "latest"
+  }
+}
