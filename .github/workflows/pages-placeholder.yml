@@ -1,0 +1,69 @@
+name: Keep GitHub Pages as migration notice only
+
+# GitHub Pages 已不再承载博客：任何访问只看到一个跳转到 Cloudflare Worker 门禁的中转页。
+# 真正的博客内容只在 Worker（blog-gate.zhongzheng005.workers.dev）后面，门禁由本机开关控制。
+on:
+  push:
+    paths:
+      - 'pages-placeholder/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-placeholder
+  cancel-in-progress: true
+
+jobs:
+  deploy-notice:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build notice site
+        run: |
+          mkdir -p _site
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="zh-CN">
+          <head>
+            <meta charset="utf-8">
+            <meta name="robots" content="noindex, nofollow">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta http-equiv="refresh" content="0; url=https://blog-gate.zhongzheng005.workers.dev/">
+            <title>已迁移</title>
+            <style>
+              body{font:16px/1.7 system-ui,sans-serif;max-width:34rem;margin:18vh auto;padding:0 1.5rem;color:#222}
+              a{color:#0366d6}
+            </style>
+          </head>
+          <body>
+            <h1>博客已迁移</h1>
+            <p>本站不再直接发布文章。请前往新的入口：<a href="https://blog-gate.zhongzheng005.workers.dev/">blog-gate.zhongzheng005.workers.dev</a></p>
+            <p>访问权限由站长控制。</p>
+            <script>location.replace('https://blog-gate.zhongzheng005.workers.dev/' + location.pathname + location.search + location.hash);</script>
+          </body>
+          </html>
+          HTML
+          # 老路径（文章 URL）全部由 404.html 接住，落到同一个提示页，避免暴露旧站内容
+          cp _site/index.html _site/404.html
+          find _site -type f | wc -l
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
